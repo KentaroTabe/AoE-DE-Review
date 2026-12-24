@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AoE DE 振り返り</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1 id="title">AoE DE 振り返り</h1>
+  <select id="match" aria-label="試合"></select>
+  <div id="teams"></div>
+  <nav id="tabs" role="tablist">
+    <button data-tab="review" role="tab">振り返り</button>
+    <button data-tab="setup" role="tab">初期設定</button>
+    <button data-tab="post" role="tab">試合後の統計</button>
+    <button data-tab="table" role="tab">数値の表</button>
+    <button data-tab="icons" role="tab">アイコン</button>
+  </nav>
+</header>
+<p id="message" hidden></p>
+
+<main id="review" hidden>
+  <section id="stage">
+    <div id="player">
+      <div class="bar">
+        <h2 id="videotitle">ミニマップの動画</h2>
+        <span class="seg" id="source" hidden><button data-src="map" type="button">地図</button><button data-src="recording" type="button">元の録画</button></span>
+        <label id="marks"><input type="checkbox" id="circles" checked> 接触した場所に丸を付ける</label>
+        <span class="note" id="videosize"></span>
+      </div>
+      <div id="screen"><video id="video" preload="auto" playsinline></video><canvas id="overlay" width="820" height="412"></canvas></div>
+      <p class="hint" id="mapnote"></p>
+    </div>
+    <div id="side">
+      <div class="bar"><h2>年表</h2><div id="filters"></div></div>
+      <ol id="events"></ol>
+      <form id="noteform"><input id="notetext" placeholder="今の場面にメモを残す" maxlength="500"><button>追加</button></form>
+    </div>
+  </section>
+  <section id="transport">
+    <button id="play" type="button">▶ 再生</button>
+    <span class="seg"><button data-step="-10" type="button">−10秒</button><button data-frame="-1" type="button">◀ 1コマ</button><button data-frame="1" type="button">1コマ ▶</button><button data-step="10" type="button">+10秒</button></span>
+    <label>速さ <select id="speed"><option value="0.5">0.5倍</option><option value="1" selected>1倍</option><option value="2">2倍</option><option value="4">4倍</option><option value="8">8倍</option><option value="16">16倍</option></select></label>
+    <label id="sound">音量 <input type="range" id="volume" min="0" max="100" step="5"></label>
+    <div id="now"></div>
+  </section>
+
+  <section id="controls">
+    <span id="rangeinfo">グラフをなぞると値、クリックでその場面へ、ドラッグで区間を選べます。</span>
+    <button id="zoom" hidden>この区間を拡大</button>
+    <button id="loop" hidden>くり返し再生</button>
+    <button id="clear" hidden>選択を解除</button>
+    <button id="unzoom" hidden>全体に戻す</button>
+  </section>
+  <section id="summary" hidden></section>
+  <section id="charts"></section>
+</main>
+
+<main id="setup" hidden></main>
+<main id="post" hidden></main>
+<main id="table" hidden></main>
+<main id="icons" hidden></main>
+<div id="tip" hidden></div>
+<script src="/chart.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

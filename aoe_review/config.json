@@ -1,0 +1,475 @@
+{
+ "_note": "座標は 1920x1080 に揃えたあとの画素で [x, y, 幅, 高さ]。動画の色情報は2画素単位なので regions は偶数にする。",
+ "frame": {
+  "width": 1920,
+  "height": 1080
+ },
+ "sample_fps": 2,
+ "segments": 4,
+ "batch_frames": 120,
+ "regions": {
+  "top": [
+   0,
+   0,
+   620,
+   60
+  ],
+  "queue": [
+   0,
+   60,
+   620,
+   50
+  ],
+  "clock": [
+   1676,
+   72,
+   240,
+   40
+  ],
+  "score": [
+   1556,
+   738,
+   364,
+   134
+  ],
+  "minimap": [
+   1508,
+   872,
+   410,
+   206
+  ]
+ },
+ "numbers": {
+  "wood": {
+   "x": [
+    62,
+    104
+   ],
+   "y": 26,
+   "glyphs": "value",
+   "channel": "max",
+   "threshold": 0.86
+  },
+  "food": {
+   "x": [
+    170,
+    212
+   ],
+   "y": 26,
+   "glyphs": "value",
+   "channel": "max",
+   "threshold": 0.86
+  },
+  "gold": {
+   "x": [
+    278,
+    320
+   ],
+   "y": 26,
+   "glyphs": "value",
+   "channel": "max",
+   "threshold": 0.86
+  },
+  "stone": {
+   "x": [
+    386,
+    428
+   ],
+   "y": 26,
+   "glyphs": "value",
+   "channel": "max",
+   "threshold": 0.86
+  },
+  "pop": {
+   "x": [
+    496,
+    560
+   ],
+   "y": 26,
+   "glyphs": "value",
+   "channel": "max",
+   "threshold": 0.86
+  },
+  "w_wood": {
+   "x": [
+    36,
+    58
+   ],
+   "y": 37,
+   "glyphs": "worker",
+   "channel": "min",
+   "threshold": 0.68
+  },
+  "w_food": {
+   "x": [
+    144,
+    166
+   ],
+   "y": 37,
+   "glyphs": "worker",
+   "channel": "min",
+   "threshold": 0.68
+  },
+  "w_gold": {
+   "x": [
+    252,
+    274
+   ],
+   "y": 37,
+   "glyphs": "worker",
+   "channel": "min",
+   "threshold": 0.68
+  },
+  "w_stone": {
+   "x": [
+    360,
+    382
+   ],
+   "y": 37,
+   "glyphs": "worker",
+   "channel": "min",
+   "threshold": 0.68
+  },
+  "idle": {
+   "x": [
+    570,
+    592
+   ],
+   "y": 37,
+   "glyphs": "worker",
+   "channel": "min",
+   "threshold": 0.68
+  }
+ },
+ "clock": {
+  "y": 16,
+  "slots": [
+   132,
+   139,
+   151,
+   158,
+   170,
+   178
+  ],
+  "threshold": 0.6
+ },
+ "score": {
+  "rows": 8,
+  "bottom_row": 5,
+  "row0": 10,
+  "pitch": 20,
+  "x": [
+   264,
+   338
+  ],
+  "threshold": 0.68,
+  "age_x": [
+   339,
+   357
+  ],
+  "age_dy": -6,
+  "age_h": 16,
+  "age_threshold": 0.75,
+  "name_x": [
+   0,
+   268
+  ],
+  "color_distance": 70,
+  "struck_ratio": 0.97,
+  "struck_hold": 40
+ },
+ "queue": {
+  "pitch": 42,
+  "max_slots": 14,
+  "box": [
+   5,
+   10,
+   32,
+   31
+  ],
+  "digit_box": [
+   10,
+   12,
+   12,
+   13
+  ],
+  "count_x": [
+   13,
+   30
+  ],
+  "count_y": 22,
+  "count_threshold": 0.6,
+  "icon_match": 0.75,
+  "discover": {
+   "static_match": 0.93,
+   "moving_match": 0.4,
+   "reference_x": [
+    400,
+    600
+   ],
+   "step": 2,
+   "merge": 0.8,
+   "min_samples": 6
+  },
+  "count_center": 8,
+  "count_center_slack": 1.5,
+  "green_tint": 28,
+  "green_shift": 18,
+  "same_icon": 0.8,
+  "same_icon_waiting": 0.55
+ },
+ "player_colors": {
+  "1": [
+   70,
+   120,
+   255
+  ],
+  "2": [
+   215,
+   20,
+   40
+  ],
+  "3": [
+   235,
+   250,
+   10
+  ],
+  "4": [
+   155,
+   110,
+   5
+  ],
+  "5": [
+   245,
+   150,
+   15
+  ],
+  "6": [
+   15,
+   250,
+   10
+  ],
+  "7": [
+   150,
+   150,
+   150
+  ],
+  "8": [
+   0,
+   230,
+   230
+  ]
+ },
+ "production": {
+  "progress_jitter": 0.06,
+  "progress_step": 0.2,
+  "done_progress": 0.88,
+  "restart_progress": 0.2,
+  "tech_done_progress": 0.75,
+  "blip_frames": 8,
+  "rename_step": 0.12
+ },
+ "minimap": {
+  "fps": 1,
+  "corners": [
+   [
+    205,
+    4
+   ],
+   [
+    404,
+    103
+   ],
+   [
+    205,
+    202
+   ],
+   [
+    6,
+    103
+   ]
+  ],
+  "colors": {
+   "1": {
+    "rgb": [
+     2,
+     2,
+     112
+    ],
+    "distance": 75
+   },
+   "2": {
+    "rgb": [
+     240,
+     0,
+     5
+    ],
+    "distance": 110
+   },
+   "3": {
+    "rgb": [
+     248,
+     252,
+     25
+    ],
+    "distance": 55
+   },
+   "4": {
+    "rgb": [
+     84,
+     48,
+     16
+    ],
+    "distance": 50
+   },
+   "5": {
+    "rgb": [
+     232,
+     116,
+     22
+    ],
+    "distance": 75
+   },
+   "6": {
+    "rgb": [
+     18,
+     255,
+     30
+    ],
+    "distance": 130
+   },
+   "7": {
+    "rgb": [
+     150,
+     150,
+     150
+    ],
+    "distance": 1
+   },
+   "8": {
+    "rgb": [
+     0,
+     230,
+     230
+    ],
+    "distance": 90
+   }
+  },
+  "contact": {
+   "reach": 4,
+   "half_window": 10,
+   "moving_ratio": 0.6,
+   "cell": 8,
+   "cell_min": 6,
+   "join_cells": 1,
+   "join_steps": 3,
+   "player_min": 8,
+   "min_steps": 3,
+   "block": 100,
+   "dot": 2,
+   "every": 2,
+   "crowd_min": 60
+  },
+  "home_steps": 30,
+  "video": {
+   "fps": 30,
+   "crf": 20,
+   "preset": "medium",
+   "key_seconds": 1,
+   "audio_kbps": 64
+  }
+ },
+ "people": {
+  "window_seconds": 120,
+  "slack_samples": 3
+ },
+ "events": {
+  "own_drop_window": 20,
+  "own_drop_min": 4,
+  "other_drop_window": 60,
+  "other_drop_min": 10,
+  "villager_gap_seconds": 20,
+  "contact_major": 250
+ },
+ "postgame": {
+  "fps": 1,
+  "stable_diff": 0.3,
+  "same_diff": 0.6,
+  "min_seconds": 2,
+  "plot": [
+   253,
+   224,
+   1585,
+   582
+  ],
+  "plot_colored": 0.85,
+  "color_distance": 70,
+  "median": 7,
+  "step_seconds": 10,
+  "quality": 88
+ },
+ "server": {
+  "port": 8931,
+  "tries": 20
+ },
+ "ocr": {
+  "timeout_seconds": 240
+ },
+ "setup": {
+  "_note": "試合前の設定画面。panel は設定の欄、value_x は欄の中で値の箱が始まる位置",
+  "fps": 1,
+  "tabs": {
+   "設定": [
+    1320,
+    230,
+    70,
+    28
+   ],
+   "追加設定": [
+    1576,
+    230,
+    50,
+    28
+   ]
+  },
+  "open_rgb": [
+   244,
+   214,
+   164
+  ],
+  "closed_rgb": [
+   70,
+   80,
+   92
+  ],
+  "distance": 25,
+  "panel": [
+   1310,
+   270,
+   520,
+   580
+  ],
+  "scale": 3,
+  "value_x": 252,
+  "row_reach": 14,
+  "label_match": 0.6,
+  "labels": [
+   "プレイヤー",
+   "ゲーム モード",
+   "マップの種類",
+   "マップの大きさ",
+   "マップの表示",
+   "人口の上限",
+   "資源",
+   "開始する時代",
+   "ゴールの種類",
+   "難易度",
+   "速度"
+  ]
+ },
+ "recording": {
+  "delete_after_analysis": true,
+  "duration_slack_seconds": 2,
+  "max_unread": 0.2
+ }
+}

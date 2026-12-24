@@ -1,0 +1,15 @@
+# 録画・解析結果・作業用
+*.mp4
+*.mkv
+*.mov
+matches/
+.cache/
+__pycache__/
+.DS_Store
+# ゲームの画面に由来する見本データ(公開しない)
+aoe_review/glyphs.json
+aoe_review/age_icons.json
+aoe_review/icons/
+tests/fixtures/
+# 議論用の草案
+AoE_DE_*.md
