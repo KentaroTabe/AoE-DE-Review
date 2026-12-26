@@ -358,7 +358,7 @@ function table() {
   const [head, rows] = minuteRows(), b = el("button", { textContent: "CSV で保存" });
   b.onclick = () => { const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`, a = el("a", { href: URL.createObjectURL(new Blob(["\ufeff" + [head, ...rows].map(r => r.map(q).join(",")).join("\r\n")], { type: "text/csv" })), download: `aoede-${D.id}.csv` }); a.click(); };
   const c = D.quality.check;
-  $("table").replaceChildren(el("div", { className: "bar" }, el("h2", { textContent: "1分ごとの値(完成数はその時刻からの1分間)" }), b), el("p", { className: "hint", textContent: `読み取りの検算: 数えた完成数 ${c.produced} 体、人口が増えた回数の合計 ${c.pop_gain}。近いほど生産の読み取りは確かです。` }),
+  $("table").replaceChildren(el("div", { className: "bar" }, el("h2", { textContent: "1分ごとの値(完成数はその時刻からの1分間)" }), b), el("p", { className: "hint", textContent: `読み取りの検算: 数えた完成数 ${c.produced} 体、人口が増えた回数の合計 ${c.pop_gain}。近いほど生産の読み取りは確かです。${c.techs == null ? "" : `終えた研究と時代の進化は、開始時の1(石の時代)を足して ${c.techs}${c.techs_table == null ? "" : `、戦績表は ${c.techs_table}`}。`}` }),
     el("div", { className: "wrap" }, el("table", { className: "data" }, el("tr", {}, ...head.map(h => el("th", { textContent: h }))), ...rows.map(r => el("tr", {}, ...r.map(v => el("td", { textContent: v ?? "" })))))));
 }
 function icons_() {

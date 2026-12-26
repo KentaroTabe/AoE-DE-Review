@@ -116,6 +116,21 @@ def eliminated_at(scores, pid, hold):
     return None
 
 
+def count_techs(events, kinds, start):
+    """終えた研究と時代の進化の数。戦績表と同じく、開始時に持っている分(石の時代)を start として足す。"""
+    return start + sum(e["kind"] == "done" and kinds.get(e["icon"]) in ("tech", "age") for e in events)
+
+
+def table_techs(shots, pid):
+    """試合後の「テクノロジー」の画面に出ている、その人の技術数。画面が無いか読めなければ None。"""
+    for s in shots:
+        if s["table"] and "テクノロジー" in (s["title"] or "") and "テクノロジー" in s["table"]["columns"]:
+            row = s["table"]["rows"].get(pid)
+            value = row[s["table"]["columns"].index("テクノロジー")] if row else None
+            return int(value) if value and value.isdigit() else None
+    return None
+
+
 def score_seen(scores, pid, gone):
     """スコア欄が出ているコマのうち、その人の点を読めた割合。脱落したあとは線で読みにくく、点も動かないので数えない。"""
     shown = [s for s in scores[:gone] if s]
@@ -397,6 +412,8 @@ def build(raw, conf, library, out, log=say):
         if s["title"] and last_of[s["title"]] is not s:
             (out / s["file"]).unlink()
     shots = [s for s in shots if not s["title"] or last_of[s["title"]] is s]
+    quality["check"]["techs"] = count_techs(events, {i["key"]: i["kind"] for i in library.items}, conf["production"]["start_techs"])
+    quality["check"]["techs_table"] = table_techs(shots, own)
 
     ev = make_events(conf, at, mt, n, fps, num, events, spans, board, contact, graph, homes, names, players, own, team, techs,
                      villager, library, shown, game)

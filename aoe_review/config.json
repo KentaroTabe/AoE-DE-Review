@@ -304,7 +304,8 @@
   "restart_progress": 0.2,
   "tech_done_progress": 0.75,
   "blip_frames": 8,
-  "rename_step": 0.12
+  "rename_step": 0.12,
+  "start_techs": 1
  },
  "minimap": {
   "fps": 1,

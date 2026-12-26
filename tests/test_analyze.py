@@ -53,6 +53,17 @@ class Board(unittest.TestCase):
         scores = [{"1": (50, 60, 1, 0, False), "2": (70, 60, 1, 0, False), "8": (80, 80, 1, 0, False)}] * 5       # 8 は1人のチーム
         self.assertEqual(len(set(analyze.teams_of(scores, ["1", "2", "7", "8"]).values())), 3)
 
+    def test_techs_include_the_one_held_at_the_start(self):
+        ev = [{"kind": k, "icon": i} for k, i in (("done", "a"), ("done", "t"), ("canceled", "t"), ("done", "u"), ("done", "b"), ("done", "?"))]
+        self.assertEqual(analyze.count_techs(ev, {"a": "age", "t": "tech", "u": "unit", "b": "building"}, 1), 3)
+        self.assertEqual(analyze.count_techs([], {}, 1), 1)
+
+    def test_techs_in_the_table_after_the_match(self):
+        total = {"title": "統計 サマリー", "table": {"columns": ["戦闘", "テクノロジー"], "rows": {"1": ["544", "94"]}}}
+        tech = {"title": "統計 テクノロジー", "table": {"columns": ["テクノロジー", "総合得点"], "rows": {"1": ["22", "94"], "2": [None, "40"]}}}
+        self.assertEqual([analyze.table_techs([{"title": None, "table": None}, total, tech], p) for p in "123"], [22, None, None])
+        self.assertIsNone(analyze.table_techs([total], "1"))
+
     def test_score_share_stops_at_elimination(self):
         s = [{"1": 0, "2": 0}] * 4 + [{}] + [{"1": 0}] * 5
         self.assertEqual([analyze.score_seen(s, "2", g) for g in (5, None)], [1.0, 0.44])
