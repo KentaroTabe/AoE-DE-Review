@@ -175,8 +175,9 @@
    268
   ],
   "color_distance": 70,
-  "struck_ratio": 0.97,
-  "struck_hold": 40
+  "struck_hold": 40,
+  "struck_line": 0.17,
+  "color_pixels": 25
  },
  "queue": {
   "pitch": 42,

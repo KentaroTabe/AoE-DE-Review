@@ -49,21 +49,12 @@ def read_graph(plot, conf, palette):
     return [names[i] for i in order], share
 
 
-def text_color(patch, palette, distance, pixels):
-    """文字の色のプレイヤー番号。字の縁や枠の飾りは色がくすむので、いちばん鮮やかな所だけで決める。"""
-    px = patch.reshape(-1, 3).astype(np.float32)
-    vivid = np.argsort(px.max(1) - px.min(1))[-pixels:]
-    color = np.median(px[vivid], 0)
-    d, pid = min((float(np.linalg.norm(color - np.array(c))), p) for p, c in palette.items())
-    return pid if d < distance else None
-
-
 def timeline_names(img, words, palette, scale, distance, pixels):
     """タイムラインの左に並ぶ、色付きの名前と文明。{番号: (名前, 文明)}  words は img を scale 倍にして読んだ文字。"""
     lines = {}
     for x, y, _, text in sorted(words, key=lambda w: w[1]):
         cy = int(y / scale)
-        pid = text_color(img[max(0, cy - 10):cy + 10], palette, distance, pixels)
+        pid = hud.text_color(img[max(0, cy - 10):cy + 10], palette, distance, pixels)
         if pid is not None:
             lines.setdefault(pid, []).append(text.strip())
     return {p: (v[0], v[1]) for p, v in lines.items() if len(v) == 2}

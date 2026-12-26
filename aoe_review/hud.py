@@ -66,6 +66,23 @@ def classify_color(row, palette, distance):
     return names[int(votes.argmax())]
 
 
+def text_color(patch, palette, distance, pixels):
+    """文字の色のプレイヤー番号。字の縁や枠の飾りは色がくすむので、いちばん鮮やかな所だけで決める。"""
+    px = patch.reshape(-1, 3).astype(np.float32)
+    vivid = np.argsort(px.max(1) - px.min(1))[-pixels:]
+    color = np.median(px[vivid], 0)
+    d, pid = min((float(np.linalg.norm(color - np.array(c))), p) for p, c in palette.items())
+    return pid if d < distance else None
+
+
+def is_struck(text, limit):
+    """文字に横線が通っているか。線のある1行だけ、字のすき間まで周りの行より明るい。text: 字の範囲の明るさ (高さ, 幅)"""
+    if not text.size:
+        return False
+    rows = np.percentile(text[4:8].astype(float), 10, axis=1) / max(1.0, np.percentile(text, 95))
+    return bool(rows.max() - np.median(rows) > limit)
+
+
 def read_scores(score, conf, palette):
     """各コマのスコア欄。[{プレイヤー番号: (個人点, チーム平均, 時代, 行の上端 y, 取り消し線)}]"""
     n = len(score)
@@ -82,16 +99,15 @@ def read_scores(score, conf, palette):
             parts = text.split("/")
             if len(parts) != 2 or not all(parts):
                 continue
-            pid = classify_color(score[i, y:y + HEIGHT, x0:x1], palette, conf["color_distance"])
+            pid = text_color(score[i, y:y + HEIGHT, x0:x1], palette, conf["color_distance"], conf["color_pixels"])
             if pid is None or pid in out[i]:
                 continue
             ay = y + conf["age_dy"]
             patch = score[i, ay:ay + conf["age_h"], conf["age_x"][0]:conf["age_x"][1]]
             age = classify_age(patch, conf["age_threshold"]) if ay >= 0 and patch.shape[0] == conf["age_h"] else None
-            # 脱落したプレイヤーの行には横線が通り、字と字のすき間も明るくなる
+            # 脱落したプレイヤーの行には横線が通る
             text_, _, xa, xb = read_text(scores[i], names, conf["threshold"])
-            mid = strip[i, 4:8, max(xa - 2, 0):xb + 3].max(0).astype(float)
-            struck = bool(len(mid) and (mid > 0.45 * mid.max()).mean() > conf["struck_ratio"])
+            struck = is_struck(strip[i, :, max(xa - 2, 0):xb + 3], conf["struck_line"])
             out[i][pid] = (int(parts[0]), int(parts[1]), age, y, struck)
     return out
 

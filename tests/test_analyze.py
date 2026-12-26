@@ -53,6 +53,10 @@ class Board(unittest.TestCase):
         scores = [{"1": (50, 60, 1, 0, False), "2": (70, 60, 1, 0, False), "8": (80, 80, 1, 0, False)}] * 5       # 8 は1人のチーム
         self.assertEqual(len(set(analyze.teams_of(scores, ["1", "2", "7", "8"]).values())), 3)
 
+    def test_score_share_stops_at_elimination(self):
+        s = [{"1": 0, "2": 0}] * 4 + [{}] + [{"1": 0}] * 5
+        self.assertEqual([analyze.score_seen(s, "2", g) for g in (5, None)], [1.0, 0.44])
+
     def test_civilization_names_are_pulled_to_the_list(self):
         conf = {"civilizations": ["パルミュラ", "シャン", "朝鮮"], "civilization_match": 0.6}
         self.assertEqual([analyze.civilization(t, conf) for t in ("バルミュラ", "シヤン", "朝鮮", "未知の国")], ["パルミュラ", "シャン", "朝鮮", "未知の国"])

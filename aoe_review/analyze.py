@@ -116,6 +116,12 @@ def eliminated_at(scores, pid, hold):
     return None
 
 
+def score_seen(scores, pid, gone):
+    """スコア欄が出ているコマのうち、その人の点を読めた割合。脱落したあとは線で読みにくく、点も動かないので数えない。"""
+    shown = [s for s in scores[:gone] if s]
+    return round(sum(pid in s for s in shown) / max(1, len(shown)), 2)
+
+
 def hold(values):
     """欠測を直前の値で埋める（スコア欄が吹き出しに隠れた所など）。"""
     out, last = [], None
@@ -414,8 +420,7 @@ def build(raw, conf, library, out, log=say):
         "settings": conf["events"],
     }
     quality["ocr_unread"] = unread
-    shown_rows = max(1, sum(bool(s) for s in scores))
-    quality["score_seen"] = {p: round(sum(p in s for s in scores) / shown_rows, 2) for p in players}
+    quality["score_seen"] = {p: score_seen(scores, p, board[p]["gone"]) for p in players}
     quality["unnamed"] = [p for p in players if p not in named]
     told = next((v for s in setup for k, v in s["fields"] if k == "プレイヤー" and v.isdigit()), None)
     quality["players"] = [len(players), int(told) if told else None]
