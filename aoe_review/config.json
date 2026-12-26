@@ -43,7 +43,7 @@
   "wood": {
    "x": [
     62,
-    104
+    120
    ],
    "y": 26,
    "glyphs": "value",
@@ -53,7 +53,7 @@
   "food": {
    "x": [
     170,
-    212
+    228
    ],
    "y": 26,
    "glyphs": "value",
@@ -63,7 +63,7 @@
   "gold": {
    "x": [
     278,
-    320
+    336
    ],
    "y": 26,
    "glyphs": "value",
@@ -73,7 +73,7 @@
   "stone": {
    "x": [
     386,
-    428
+    444
    ],
    "y": 26,
    "glyphs": "value",
@@ -412,7 +412,11 @@
  },
  "people": {
   "window_seconds": 120,
-  "slack_samples": 3
+  "slack_samples": 3,
+  "dropped_zero": {
+   "from": 10000,
+   "jump": 3000
+  }
  },
  "events": {
   "own_drop_window": 20,

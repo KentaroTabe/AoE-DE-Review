@@ -45,5 +45,16 @@ class Small(unittest.TestCase):
         self.assertEqual(people.drops(s, 30, 10), [])
 
 
+class DroppedZero(unittest.TestCase):
+    def test_only_values_that_continue_the_big_number(self):
+        fix = lambda v: people.restore_dropped_zero(v, 10000, 3000)
+        self.assertEqual(fix([10167, 1019, 10204]), ([10167, 10190, 10204], [1]))
+        self.assertEqual(fix([10496, None, 1051, 1051, 10520]), ([10496, None, 10510, 10510, 10520], [2, 3]))
+        self.assertEqual(fix([9995, 1000, 10005])[0], [9995, 10000, 10005])
+        same = [1800, 10, 20, 180, 1800, None, 200]          # ふつうに使って減った値は触らない
+        self.assertEqual(fix(same), (same, []))
+        self.assertEqual(fix([1019, 1020])[0], [1019, 1020])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -15,6 +15,22 @@ def fill_gaps(values):
     return out, filled
 
 
+def restore_dropped_zero(values, least, jump):
+    """末尾の 0 が落ちた5桁以上の値を戻す。(直した列, 直した位置)
+
+    以前は数字の切り出しが狭く、10190 が 1019 と読まれていた。10倍すると直前の値とつながるものだけを直す。
+    """
+    out, fixed, last = list(values), [], None
+    for i, v in enumerate(out):
+        if v is None:
+            continue
+        if last is not None and v * 10 >= least and abs(v * 10 - last) <= jump:
+            out[i] = v * 10
+            fixed.append(i)
+        last = out[i]
+    return out, fixed
+
+
 def corrected_civilians(shown, born, population, window, slack=2):
     """表示人数の合計から、表示に出ない町の人を補った人数を求める。
 

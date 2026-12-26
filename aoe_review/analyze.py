@@ -31,6 +31,7 @@ def say(text):
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = Path(__file__).with_name("config.json")
 SAMPLE_AT = 0.48            # ffmpeg の fps は間隔の中ほどのコマを選ぶ。i 番目の読みは、動画の (i + 0.48) / fps 秒の画面
+RESOURCES = ("wood", "food", "gold", "stone")
 VERSION = 2                 # data.json の形。変えたら、古い結果は解析し直しになる
 
 
@@ -284,6 +285,9 @@ def build(raw, conf, library, out, log=say):
     num = {k: [to_int(v) for v in raw["numbers"][k][cut]] for k in conf["numbers"] if k != "pop"}
     pops = [split_pop(v) for v in raw["numbers"]["pop"][cut]]
     num["pop"], num["cap"] = [p[0] for p in pops], [p[1] for p in pops]
+    zero = conf["people"]["dropped_zero"]
+    for k in RESOURCES:
+        num[k], _ = people.restore_dropped_zero(num[k], zero["from"], zero["jump"])
     quality = {"missing": {k: sum(x is None for x in v) for k, v in num.items()}, "samples": n}
     for k in num:
         num[k], fixed = people.fill_gaps(num[k])

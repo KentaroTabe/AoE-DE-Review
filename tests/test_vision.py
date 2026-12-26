@@ -7,7 +7,7 @@ from unittest import mock
 
 import numpy as np
 
-from aoe_review import extract, glyphs, hud, icons, minimap, popgraph
+from aoe_review import analyze, extract, glyphs, hud, icons, minimap, popgraph
 from aoe_review.icons import Library
 
 CONF = json.loads((Path(hud.__file__).with_name("config.json")).read_text(encoding="utf-8"))
@@ -110,6 +110,22 @@ class Queue(unittest.TestCase):
 
     def test_background_alone_is_not_a_slot(self):
         self.assertEqual(hud.read_queue(self.draw([]), self.c, self.lib.art())[0], [])
+
+
+class Resources(unittest.TestCase):
+    def test_five_and_six_digits_in_every_resource(self):
+        shape = dict(glyphs.TEMPLATES["value"])
+        w, h = CONF["regions"]["top"][2:]
+        for value in ("7", "2085", "10190", "10250", "99990", "123450"):
+            top = np.full((1, h, w, 3), 15, np.uint8)
+            for name in analyze.RESOURCES:
+                c = CONF["numbers"][name]
+                for i, ch in enumerate(value):
+                    x = c["x"][0] + 5 + 8 * i
+                    g = (shape[ch] * 240).astype(np.uint8)[..., None]
+                    top[0, c["y"]:c["y"] + 11, x:x + 7] = np.maximum(top[0, c["y"]:c["y"] + 11, x:x + 7], g)
+            read = hud.read_numbers(top, {k: CONF["numbers"][k] for k in analyze.RESOURCES})
+            self.assertEqual(read, {k: [value] for k in analyze.RESOURCES})
 
 
 class Relabel(unittest.TestCase):
