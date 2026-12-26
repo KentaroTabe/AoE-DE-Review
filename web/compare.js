@@ -1,10 +1,20 @@
 // 自分の試合を、開始から青銅か鉄の時代に入るまで、複数並べる。
 "use strict";
 const Compare = (() => {
-  const LINES = [["villagers", "町の人"], ["pop", "総人口"], ["others", "町の人以外"], ["w_food", "食料の担当"], ["w_wood", "木の担当"], ["w_gold", "金の担当"], ["food", "食料の残り"], ["wood", "木の残り"], ["gold", "金の残り"], ["got_food", "食料の採取"], ["got_wood", "木の採取"], ["got_gold", "金の採取"], ["got_stone", "石の採取"]];
+  // グラフの種類と、その中で選ぶ対象。資源ごとの種類は、対象の名前に key を付けた列を描く
+  const RES = [["food", "食料"], ["wood", "木"], ["gold", "金"], ["stone", "石"]];
+  const KINDS = [
+    { id: "people", name: "人口", key: "", items: [["villagers", "町の人"], ["pop", "総人口"], ["others", "町の人以外"]], unit: "人", note: "町の人は、担当人数に出ない分を補った値です。" },
+    { id: "work", name: "担当の人数", key: "w_", items: RES, unit: "人", note: "その時に割り振られていた人数です。" },
+    { id: "sum", name: "担当の累計", key: "sum_", items: RES, unit: "人×秒", note: "その時までの、割り振られていた人数×秒数の合計です(10人が60秒で600)。" },
+    { id: "left", name: "資源の残り", key: "", items: RES, unit: "", note: "使わずに残っている量です。" },
+    { id: "got", name: "資源の採取", key: "got_", items: RES, unit: "", note: "その時までに採った総量の推定です(残りが増えた分の合計に、使って見えなくなった分を補った値)。" },
+  ];
+  // 上下のグラフで選んでいる物。資源は、種類を変えても同じ物のままにする
+  const views = [{ kind: "people", people: "villagers", res: "food" }, { kind: "got", people: "villagers", res: "food" }];
   const AGES = { tool: "道具", bronze: "青銅", iron: "鉄" }, FIRST = 4;
   const axis = { from: 0, to: 1, cursor: null, hover: null, select: null };
-  let goal = "bronze", mode = "villagers", all = [], color = null, charts = [], queued = 0; const kept = {};
+  let goal = "bronze", all = [], color = null, charts = [], queued = 0; const kept = {};
   const picked = () => all.filter(m => color[m.id]);
   const draw = () => { queued ||= requestAnimationFrame(() => { queued = 0; if (!$("compare").hidden) charts.forEach(c => c.draw()); }); };
   const near = (m, t) => below(m.series.t, t);
@@ -33,6 +43,14 @@ const Compare = (() => {
     build();
   }
 
+  function seg(label, list, now, onpick) {
+    const box = el("span", { className: "seg" }, ...list.map(([id, name]) => {
+      const b = el("button", { type: "button", textContent: name }); b.setAttribute("aria-pressed", id === now);
+      b.onclick = () => { [...box.children].forEach(x => x.setAttribute("aria-pressed", x === b)); onpick(id); }; return b;
+    }));
+    box.setAttribute("role", "group"); box.setAttribute("aria-label", label); return box;
+  }
+
   function build() {
     const box = $("compare"), list = picked();
     const picks = el("div", { id: "picks" }, ...all.map(m => {
@@ -40,38 +58,45 @@ const Compare = (() => {
       k.style.background = color[m.id] || "transparent"; c.onchange = () => { c.checked ? give(m) : delete color[m.id]; build(); };
       return el("label", {}, c, k, m.name);
     }));
-    const range = el("span", { className: "seg" }, ...[["bronze", "青銅に入るまで"], ["iron", "鉄に入るまで"]].map(([id, name]) => {
-      const b = el("button", { type: "button", textContent: name, onclick: () => { goal = id; open(); } }); b.setAttribute("aria-pressed", id === goal); return b;
-    }));
+    const range = seg("どこまで比べるか", [["bronze", "青銅に入るまで"], ["iron", "鉄に入るまで"]], goal, id => { goal = id; open(); });
     const head = el("div", { className: "panel" }, el("div", { className: "bar" }, el("h2", { textContent: "並べる試合(自分の分)" }), range), picks);
     charts = [];
     if (!list.length) return box.replaceChildren(head, el("p", { className: "hint", textContent: "試合を選ぶと、ここに並びます。" }));
     axis.to = Math.max(...list.map(m => m.until)) + 10; axis.hover = null;
-    box.replaceChildren(head, lines(list).root, bands(list).root, table(list)); draw();
+    box.replaceChildren(head, ...views.map((v, i) => lines(list, v, `グラフ${i + 1}`).root), table(list), bands(list).root); draw();
   }
 
   function hover(c) {
     c.canvas.style.cursor = "default";
-    c.canvas.onpointermove = e => { const t = c.t(e.clientX - c.canvas.getBoundingClientRect().left); axis.hover = Math.max(axis.from, Math.min(axis.to, t)); Tip.show(e.clientX, e.clientY, clock(axis.hover), c.read(axis.hover)); draw(); };
+    c.canvas.onpointermove = e => { const t = c.t(e.clientX - c.canvas.getBoundingClientRect().left); axis.hover = Math.max(axis.from, Math.min(axis.to, t)); Tip.show(e.clientX, e.clientY, [clock(axis.hover), c.head?.()].filter(Boolean).join("  "), c.read(axis.hover)); draw(); };
     c.canvas.onpointerleave = () => { axis.hover = null; Tip.hide(); draw(); };
     charts.push(c); return c;
   }
 
-  function lines(list) {
-    const c = new Chart(axis, 240, "人数と資源の動き"); c.mode = mode; c.modes(LINES, () => { mode = c.mode; draw(); });
+  function lines(list, view, title) {
+    const c = new Chart(axis, 240, title), kind = () => KINDS.find(k => k.id === view.kind), slot = () => view.kind === "people" ? "people" : "res";
+    let key, name;
+    const target = el("span"), pick = () => {
+      const k = kind(), item = view[slot()]; key = k.key + item; name = `${k.name}・${k.items.find(([id]) => id === item)[1]}${k.unit && `(${k.unit})`}`;
+      c.canvas.setAttribute("aria-label", `${title} ${name}`);
+      c.foot.textContent = `${k.note}○は道具の時代、●は青銅の時代${goal === "iron" ? "、■は鉄の時代" : ""}に入った所。`; draw();
+    };
+    const targets = () => { target.replaceChildren(seg(`${title}の対象`, kind().items, view[slot()], id => { view[slot()] = id; pick(); })); pick(); };
+    c.tools.replaceWith(seg(`${title}の種類`, KINDS.map(k => [k.id, k.name]), view.kind, id => { view.kind = id; targets(); }), target);
     c.setLegend(list.map(m => ({ name: short(m), color: color[m.id], line: true })));
-    c.peak = function () { return Math.max(1, ...list.flatMap(m => m.series[this.mode].map(v => v || 0))) * 1.08; };
+    c.peak = () => Math.max(1, ...list.flatMap(m => m.series[key].map(v => v || 0))) * 1.08;
     c.paint = function (g) {
       for (const m of list) {
-        this.line(m.series.t, m.series[this.mode], color[m.id]);
+        this.line(m.series.t, m.series[key], color[m.id]);
         for (const [k] of ages()) {
-          const t = m.marks[k], v = m.at[k]?.[this.mode]; if (t == null || v == null) continue;
+          const t = m.marks[k], v = m.at[k]?.[key]; if (t == null || v == null) continue;
           g.beginPath(); if (k === "iron") g.rect(this.x(t) - 5, this.y(v) - 5, 10, 10); else g.arc(this.x(t), this.y(v), 5, 0, 7); g.lineWidth = 2; g.strokeStyle = color[m.id]; g.fillStyle = k === "tool" ? css("--surface") : color[m.id]; g.fill(); g.stroke();
         }
       }
     };
-    c.read = t => list.map(m => ({ name: short(m), color: color[m.id], value: t > m.until ? "–" : m.series[c.mode][near(m, t)] ?? "–" }));
-    c.foot.textContent = `○は道具の時代、●は青銅の時代${goal === "iron" ? "、■は鉄の時代" : ""}に入った所。町の人は、担当人数に出ない分を補った値です。採取は、その時までに採った総量の推定です(残りが増えた分の合計に、使って見えなくなった分を補った値)。`;
+    c.head = () => name;
+    c.read = t => list.map(m => ({ name: short(m), color: color[m.id], value: t > m.until ? "–" : m.series[key][near(m, t)] ?? "–" }));
+    targets();
     return hover(c);
   }
 
