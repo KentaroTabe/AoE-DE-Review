@@ -1,7 +1,7 @@
 // 自分の試合を、開始から青銅か鉄の時代に入るまで、複数並べる。
 "use strict";
 const Compare = (() => {
-  const LINES = [["villagers", "町の人"], ["pop", "総人口"], ["others", "町の人以外"], ["w_food", "食料の担当"], ["w_wood", "木の担当"], ["w_gold", "金の担当"], ["food", "食料の残り"], ["wood", "木の残り"], ["gold", "金の残り"]];
+  const LINES = [["villagers", "町の人"], ["pop", "総人口"], ["others", "町の人以外"], ["w_food", "食料の担当"], ["w_wood", "木の担当"], ["w_gold", "金の担当"], ["food", "食料の残り"], ["wood", "木の残り"], ["gold", "金の残り"], ["got_food", "食料の採取"], ["got_wood", "木の採取"], ["got_gold", "金の採取"], ["got_stone", "石の採取"]];
   const AGES = { tool: "道具", bronze: "青銅", iron: "鉄" }, FIRST = 4;
   const axis = { from: 0, to: 1, cursor: null, hover: null, select: null };
   let goal = "bronze", mode = "villagers", all = [], color = null, charts = [], queued = 0; const kept = {};
@@ -71,7 +71,7 @@ const Compare = (() => {
       }
     };
     c.read = t => list.map(m => ({ name: short(m), color: color[m.id], value: t > m.until ? "–" : m.series[c.mode][near(m, t)] ?? "–" }));
-    c.foot.textContent = `○は道具の時代、●は青銅の時代${goal === "iron" ? "、■は鉄の時代" : ""}に入った所。町の人は、担当人数に出ない分を補った値です。`;
+    c.foot.textContent = `○は道具の時代、●は青銅の時代${goal === "iron" ? "、■は鉄の時代" : ""}に入った所。町の人は、担当人数に出ない分を補った値です。採取は、その時までに採った総量の推定です(残りが増えた分の合計に、使って見えなくなった分を補った値)。`;
     return hover(c);
   }
 
@@ -118,6 +118,8 @@ const Compare = (() => {
     for (const [k, name] of moments) row(name, m => m.at[k] ? `${num(m.at[k].villagers)} / ${num(m.at[k].pop)}` : "–");
     sec("そのときの担当(食料・木・金・石)");
     for (const [k, name] of moments) if (k !== "tool") row(name, m => m.at[k] ? ["w_food", "w_wood", "w_gold", "w_stone"].map(w => num(m.at[k][w])).join("・") : "–");
+    sec("そのときまでに採った量の推定(食料・木・金・石)");
+    for (const [k, name] of moments) row(name, m => m.at[k] ? ["food", "wood", "gold", "stone"].map(r => num(m.at[k]["got_" + r])).join("・") : "–");
     sec("町の人も進化も作っていない時間");
     ages().forEach(([k, age], n) => row(`${n ? ages()[n - 1][1] + "に入ってから" : "開始から"}${age}の研究まで`, m => time(m.idle[k])));
     sec("人口が家の上限に達していた時間"); row("合計", m => time(m.capped));

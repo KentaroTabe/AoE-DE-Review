@@ -560,6 +560,9 @@
  "civilization_match": 0.6,
  "opening": {
   "step_seconds": 5,
-  "age_slack_seconds": 15
+  "age_slack_seconds": 15,
+  "gather_window_seconds": 10,
+  "gather_drip": 4,
+  "gather_refund": 70
  }
 }

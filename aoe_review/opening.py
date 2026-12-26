@@ -2,6 +2,7 @@
 
 AGES = {"tool": 2, "bronze": 3, "iron": 4}          # スコア欄の時代の番号。石の時代が 1
 GOALS = ("bronze", "iron")
+RESOURCES = ("food", "wood", "gold", "stone")
 
 
 def reached(game, ages, age):
@@ -46,6 +47,37 @@ def idle(busy, start, end):
     return round(end - start - sum(max(0, min(b, end) - max(a, start)) for a, b in merge(busy)), 1)
 
 
+def gathered(game, stock, conf):
+    """各コマまでに採った量の推定。最初のコマからの、残りが増えた分の合計。
+
+    使ったのと同じコマに入った分は残りに出ないので、減ったコマには前後の採取の速さで補う。修理のように少しずつ減る
+    コマ(gather_drip まで)は、採っていれば残りが増えるので補わない。一度に大きく増えたコマ(gather_refund から)は
+    建設などの取り消しで戻った分とみて、同じように前後の速さに置き換える。
+    """
+    known = [i for i, v in enumerate(stock) if v is not None]
+    steps = [(game[a], game[b] - game[a], stock[b] - stock[a]) for a, b in zip(known, known[1:])]
+    plain = [-conf["gather_drip"] <= d < conf["gather_refund"] for _, _, d in steps]
+
+    def speed(n):
+        """n 番目の区間の前後で、そのまま数えられる区間だけの1秒あたりの量。"""
+        gain = seconds = 0
+        for side in (range(n - 1, -1, -1), range(n + 1, len(steps))):
+            for k in side:
+                if abs(steps[k][0] - steps[n][0]) > conf["gather_window_seconds"]:
+                    break
+                if plain[k]:
+                    gain, seconds = gain + max(0, steps[k][2]), seconds + steps[k][1]
+        return gain / seconds if seconds else 0
+
+    out, total, n = [], 0, 0
+    for i in range(len(game)):
+        if n < len(steps) and i == known[n + 1]:
+            total += max(0, steps[n][2]) if plain[n] else speed(n) * steps[n][1]
+            n += 1
+        out.append(round(total))
+    return out
+
+
 def summary(data, kinds, conf, goal="bronze"):
     """自分の、開始から goal の時代に入るまで。kinds: {アイコンの鍵: 種類}"""
     own, game = data["meta"]["own"], data["game"]
@@ -77,6 +109,8 @@ def summary(data, kinds, conf, goal="bronze"):
         marks[a + "_start"], marks[a] = begun(into[a]), into[a]
     series = dict({k: data["series"][k] for k in ("pop", "cap", "food", "wood", "gold", "stone", "w_food", "w_wood", "w_gold", "w_stone", "idle")},
                   villagers=data["people"]["fixed"])
+    end = at(game, until) + 1
+    series.update({"got_" + r: gathered(game[:end], data["series"][r][:end], conf) for r in RESOURCES})
     row = lambda i: {k: v[i] for k, v in series.items()}
     # 町の中心の仕事は町の人の生産と時代の進化。待機中(人口の上限か順番待ち)は進んでいないので除く
     busy = [x for s in spans if s["kind"] in ("villager", "age") for x in cut([[s["start"], s["end"]]], s["waiting"])]

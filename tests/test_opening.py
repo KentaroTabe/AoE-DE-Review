@@ -62,6 +62,27 @@ class Summary(unittest.TestCase):
         self.assertEqual([e["t"] for e in s["done"] if e["icon"] == "t"], [280, 350])
         self.assertEqual(opening.summary(m, KINDS, CONF)["until"], 300)
 
+    def test_gathered_adds_what_spending_hides(self):
+        # 1秒ごとに10ずつ採る。5秒目に50、8秒目に200を使う(減った量は、その秒に採った10だけ小さい)
+        stock = [300, 310, 320, 330, 340, 300, 310, 320, 130, 140, 150]
+        self.assertEqual(opening.gathered(list(range(11)), stock, CONF), [10 * i for i in range(11)])
+
+    def test_gathered_ignores_repairs_and_refunds(self):
+        game = list(range(6))
+        self.assertEqual(opening.gathered(game, [100, 99, 98, 107, 106, 105], CONF), [0, 0, 0, 9, 9, 9])
+        self.assertEqual(opening.gathered(game, [50, 50, 200, 200, 200, 200], CONF), [0] * 6)
+
+    def test_gathered_carries_over_unread_frames(self):
+        self.assertEqual(opening.gathered([0, 1, 2, 3], [None, 100, None, 120], CONF), [0, 0, 0, 20])
+        self.assertEqual(opening.gathered([0, 1], [None, None], CONF), [0, 0])
+
+    def test_gathered_is_in_the_summary(self):
+        m = match()
+        m["series"]["wood"] = [100 + t for t in m["game"]]
+        s = opening.summary(m, KINDS, CONF)
+        self.assertEqual((s["at"]["tool"]["got_wood"], s["at"]["bronze"]["got_wood"], s["at"]["bronze"]["got_food"]), (200, 300, 0))
+        self.assertEqual(s["series"]["got_wood"][-1], 300)
+
     def test_cut_and_merge(self):
         self.assertEqual(opening.cut([[0, 10]], [[2, 4], [3, 5], [9, 12]]), [[0, 2], [5, 9]])
         self.assertEqual(opening.merge([[5, 6], [0, 2], [1, 3], [4, 4]]), [[0, 3], [5, 6]])
