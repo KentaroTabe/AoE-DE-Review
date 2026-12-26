@@ -60,11 +60,20 @@ async function load(id) {
   say(""); tab("review"); setTime(D.game[0], false);
 }
 
+// チームの印。同じチームは同じ形で、色は各プレイヤーの色。0〜1の正方形の中の頂点で、空は丸
+const SHAPES = [[], [[.5, 0], [1, .95], [0, .95]], [[.06, .06], [.94, .06], [.94, .94], [.06, .94]], [[.5, 0], [1, .5], [.5, 1], [0, .5]],
+  [[.35, 0], [.65, 0], [.65, .35], [1, .35], [1, .65], [.65, .65], [.65, 1], [.35, 1], [.35, .65], [0, .65], [0, .35], [.35, .35]], [[0, .05], [1, .05], [.5, 1]],
+  [[.25, .05], [.75, .05], [1, .5], [.75, .95], [.25, .95], [0, .5]], [[0, 0], [.5, .3], [1, 0], [1, 1], [.5, .7], [0, 1]]];
+const sides = () => [...new Set([player(D.meta.own).team, ...D.players.map(p => p.team)])];          // 自分のチームが先頭
+const shape = p => SHAPES[sides().indexOf(p.team) % SHAPES.length];
+function mark(p) {
+  const k = el("i", { className: "key mark" }), s = shape(p); k.style.background = pcolor(p.id);
+  k.style.clipPath = s.length ? `polygon(${s.map(([x, y]) => `${x * 100}% ${y * 100}%`).join()})` : "circle(50%)"; return k;
+}
 function teams() {
   const by = {}; D.players.forEach(p => (by[p.team] ??= []).push(p));
   $("teams").replaceChildren(...Object.values(by).sort((a, b) => b.some(p => p.own) - a.some(p => p.own)).map(t => el("div", { className: "team" }, ...t.map(p => {
-    const k = el("i", { className: "key" }); k.style.background = pcolor(p.id);
-    return el("span", { className: "who" }, k, `${p.name}${p.civ ? `(${p.civ})` : ""}`);
+    return el("span", { className: "who" }, mark(p), `${p.name}${p.civ ? `(${p.civ})` : ""}`);
   }))));
 }
 
@@ -310,7 +319,7 @@ function drawMap() {
   if (map && $("circles").checked) for (const e of focus && !live.includes(focus) ? [...live, focus] : live) { g.strokeStyle = "#fff"; g.lineWidth = focus && e.t === focus.t && e.x === focus.x ? 5 : 2; g.beginPath(); g.arc(e.x * z, e.y * z, 26, 0, 7); g.stroke(); }
   if (map && $("civs").checked) {
     g.save(); g.font = "600 13px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.globalAlpha = .8; g.lineWidth = 3; g.strokeStyle = "#000";
-    for (const p of hiddenHomes()) { const x = p.home[0] * z, y = p.home[1] * z, name = p.civ || p.name; g.fillStyle = pcolor(p.id); g.beginPath(); g.arc(x, y - 9, 3, 0, 7); g.fill(); g.strokeText(name, x, y + 5); g.fillText(name, x, y + 5); }
+    for (const p of hiddenHomes()) { const x = p.home[0] * z, y = p.home[1] * z, name = p.civ || p.name; g.fillStyle = pcolor(p.id); g.beginPath(); const s = shape(p), r = 7; if (s.length) { s.forEach(([u, v]) => g.lineTo(x + (u * 2 - 1) * r, y - 12 + (v * 2 - 1) * r)); g.closePath(); } else g.arc(x, y - 12, r, 0, 7); g.stroke(); g.fill(); g.strokeText(name, x, y + 5); g.fillText(name, x, y + 5); }
     g.restore();
   }
   $("mapnote").textContent = !map ? "録画を消すと、この表示は選べなくなります。ほかはそのまま使えます。" : live.length ? "接触: " + live.slice(0, 3).map(e => e.text).join(" / ") : "色の点は当時見えていた物だけです。視界の外に出ると消えます(消えても倒れたとは限りません)。";
@@ -320,10 +329,10 @@ $("circles").onchange = $("civs").onchange = redraw;
 // ---- ほかのタブ ----
 function setup() {
   const ages = ["", "石の時代", "道具の時代", "青銅の時代", "鉄の時代"];
-  const age = ages[D.board[D.meta.own].age.find(v => v)] || "–", sides = [...new Set(D.players.map(p => p.team))];
+  const age = ages[D.board[D.meta.own].age.find(v => v)] || "–", order = sides();
   const rows = r => el("table", { className: "data" }, ...r.map(([a, b]) => el("tr", {}, el("td", { textContent: a }), el("td", { textContent: b ?? "(読めませんでした)" }))));
   const people = el("table", { className: "data" }, el("tr", {}, ...["プレイヤー", "文明", "チーム"].map(t => el("th", { textContent: t }))), ...D.players.map(p => {
-    const k = el("i", { className: "key" }); k.style.background = pcolor(p.id); return el("tr", {}, el("td", {}, el("span", { className: "who" }, k, p.name)), el("td", { textContent: p.civ || "–" }), el("td", { textContent: sides.indexOf(p.team) + 1 }));
+    return el("tr", {}, el("td", {}, el("span", { className: "who" }, mark(p), p.name)), el("td", { textContent: p.civ || "–" }), el("td", { textContent: order.indexOf(p.team) + 1 }));
   }));
   const actual = el("div", { className: "wrap" }, el("h2", { textContent: D.game[0] < 5 ? "試合が始まったときの実際の値" : `録画の始まり(${clock(D.game[0])})の値` }), rows([["食料", D.start.food], ["木", D.start.wood], ["金", D.start.gold], ["石", D.start.stone], ["人口 / 家の上限", D.start.pop?.replace("/", " / ")], ["自分の時代", age]]), el("h2", { textContent: "参加者" }), people,
     el("p", { className: "foot", textContent: "試合中の画面から読んだ値です。「標準設定」や「ランダム」の実際の中身が分かります。チームはスコアの動きから分けたもので、番号は設定画面と違うことがあります。" }));
