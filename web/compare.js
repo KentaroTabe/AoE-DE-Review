@@ -1,10 +1,10 @@
-// 自分の序盤(開始から青銅の時代に入るまで)を、複数の試合で並べる。
+// 自分の試合を、開始から青銅か鉄の時代に入るまで、複数並べる。
 "use strict";
 const Compare = (() => {
-  const LINES = [["villagers", "町の人"], ["pop", "総人口"], ["w_food", "食料の担当"], ["w_wood", "木の担当"], ["w_gold", "金の担当"], ["food", "食料の残り"], ["wood", "木の残り"], ["gold", "金の残り"]];
-  const MARKS = ["tool", "bronze"], FIRST = 4;
+  const LINES = [["villagers", "町の人"], ["pop", "総人口"], ["others", "町の人以外"], ["w_food", "食料の担当"], ["w_wood", "木の担当"], ["w_gold", "金の担当"], ["food", "食料の残り"], ["wood", "木の残り"], ["gold", "金の残り"]];
+  const AGES = { tool: "道具", bronze: "青銅", iron: "鉄" }, FIRST = 4;
   const axis = { from: 0, to: 1, cursor: null, hover: null, select: null };
-  let all = [], color = {}, charts = [], queued = 0;
+  let goal = "bronze", mode = "villagers", all = [], color = null, charts = [], queued = 0; const kept = {};
   const picked = () => all.filter(m => color[m.id]);
   const draw = () => { queued ||= requestAnimationFrame(() => { queued = 0; if (!$("compare").hidden) charts.forEach(c => c.draw()); }); };
   const near = (m, t) => below(m.series.t, t);
@@ -13,17 +13,23 @@ const Compare = (() => {
   // 色は選んだ時に空いている先頭を渡し、外すまで変えない
   const give = m => { const used = Object.values(color); color[m.id] = SLOTS.find(c => !used.includes(c)); };
 
+  const ages = () => Object.entries(AGES).slice(0, goal === "iron" ? 3 : 2);
+
   async function open() {
-    if (!all.length) {
-      const got = await get("/api/openings").catch(e => { $("compare").replaceChildren(el("p", { textContent: "読み込めませんでした: " + e.message })); return null; });
+    const want = goal;
+    if (!kept[want]) {
+      const got = await get("/api/openings/" + want).catch(e => { $("compare").replaceChildren(el("p", { textContent: "読み込めませんでした: " + e.message })); return null; });
       if (!got) return;
-      all = MATCHES.map(m => {
+      kept[want] = MATCHES.map(m => {
         const o = got.find(x => x.id === m.id); if (!o) return null;
         const d = m.meta.recorded && new Date(m.meta.recorded);
+        o.series.others = o.series.pop.map((v, i) => v == null || o.series.villagers[i] == null ? null : v - o.series.villagers[i]);
+        for (const v of Object.values(o.at)) v.others = v.pop == null || v.villagers == null ? null : v.pop - v.villagers;
         return { ...o, name: matchName(m), civ: m.players.find(p => p.own)?.civ || "", people: m.players.length, day: d ? `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}` : m.meta.file };
       }).filter(Boolean);
-      all.slice(0, FIRST).forEach(give);
     }
+    if (want !== goal) return;              // 読み込む間に、もう一方へ切り替えられた
+    all = kept[want]; if (!color) { color = {}; all.slice(0, FIRST).forEach(give); }
     build();
   }
 
@@ -34,7 +40,10 @@ const Compare = (() => {
       k.style.background = color[m.id] || "transparent"; c.onchange = () => { c.checked ? give(m) : delete color[m.id]; build(); };
       return el("label", {}, c, k, m.name);
     }));
-    const head = el("div", { className: "panel" }, el("div", { className: "bar" }, el("h2", { textContent: "並べる試合(自分の、開始から青銅の時代に入るまで)" })), picks);
+    const range = el("span", { className: "seg" }, ...[["bronze", "青銅に入るまで"], ["iron", "鉄に入るまで"]].map(([id, name]) => {
+      const b = el("button", { type: "button", textContent: name, onclick: () => { goal = id; open(); } }); b.setAttribute("aria-pressed", id === goal); return b;
+    }));
+    const head = el("div", { className: "panel" }, el("div", { className: "bar" }, el("h2", { textContent: "並べる試合(自分の分)" }), range), picks);
     charts = [];
     if (!list.length) return box.replaceChildren(head, el("p", { className: "hint", textContent: "試合を選ぶと、ここに並びます。" }));
     axis.to = Math.max(...list.map(m => m.until)) + 10; axis.hover = null;
@@ -49,20 +58,20 @@ const Compare = (() => {
   }
 
   function lines(list) {
-    const c = new Chart(axis, 240, "人数と資源の動き"); c.mode = "villagers"; c.modes(LINES, draw);
+    const c = new Chart(axis, 240, "人数と資源の動き"); c.mode = mode; c.modes(LINES, () => { mode = c.mode; draw(); });
     c.setLegend(list.map(m => ({ name: short(m), color: color[m.id], line: true })));
     c.peak = function () { return Math.max(1, ...list.flatMap(m => m.series[this.mode].map(v => v || 0))) * 1.08; };
     c.paint = function (g) {
       for (const m of list) {
         this.line(m.series.t, m.series[this.mode], color[m.id]);
-        for (const k of MARKS) {
+        for (const [k] of ages()) {
           const t = m.marks[k], v = m.at[k]?.[this.mode]; if (t == null || v == null) continue;
-          g.beginPath(); g.arc(this.x(t), this.y(v), 5, 0, 7); g.lineWidth = 2; g.strokeStyle = color[m.id]; g.fillStyle = k === "bronze" ? color[m.id] : css("--surface"); g.fill(); g.stroke();
+          g.beginPath(); if (k === "iron") g.rect(this.x(t) - 5, this.y(v) - 5, 10, 10); else g.arc(this.x(t), this.y(v), 5, 0, 7); g.lineWidth = 2; g.strokeStyle = color[m.id]; g.fillStyle = k === "tool" ? css("--surface") : color[m.id]; g.fill(); g.stroke();
         }
       }
     };
     c.read = t => list.map(m => ({ name: short(m), color: color[m.id], value: t > m.until ? "–" : m.series[c.mode][near(m, t)] ?? "–" }));
-    c.foot.textContent = "○は道具の時代、●は青銅の時代に入った所。町の人は、担当人数に出ない分を補った値です。";
+    c.foot.textContent = `○は道具の時代、●は青銅の時代${goal === "iron" ? "、■は鉄の時代" : ""}に入った所。町の人は、担当人数に出ない分を補った値です。`;
     return hover(c);
   }
 
@@ -100,22 +109,23 @@ const Compare = (() => {
   }
 
   function table(list) {
-    const num = v => v == null ? "–" : String(v), time = v => v == null ? "–" : clock(v), place = r => r ? `${r[0]}番目 / ${r[1]}人${r[2] ? `(ほか${r[2]}人は読めず)` : ""}` : "–";
+    const num = v => v == null ? "–" : String(v), time = v => v == null ? "–" : clock(v), place = (r, t) => r ? `${r[0]}番目 / ${r[1]}人${r[2] ? `(ほか${r[2]}人は読めず)` : ""}` : t == null ? "–" : "スコア欄で読めず";
     const rows = [], sec = t => rows.push([t]), row = (name, f) => rows.push([name, ...list.map(f)]);
     sec("時代の進化");
-    row("道具の研究を始めた", m => time(m.marks.tool_start)); row("道具の時代に入った", m => time(m.marks.tool)); row("　全員の中で", m => place(m.rank.tool));
-    row("青銅の研究を始めた", m => time(m.marks.bronze_start)); row("青銅の時代に入った", m => m.marks.bronze == null ? "入っていない" : time(m.marks.bronze)); row("　全員の中で", m => place(m.rank.bronze));
+    for (const [k, age] of ages()) { row(`${age}の研究を始めた`, m => time(m.marks[k + "_start"])); row(`${age}の時代に入った`, m => m.marks[k] == null ? "入っていない" : time(m.marks[k])); row("　全員の中で", m => place(m.rank[k], m.marks[k])); }
+    const moments = ages().flatMap(([k, age]) => [[k + "_start", `${age}の研究を始めたとき`], [k, `${age}の時代に入ったとき`]]);
     sec("そのときの町の人 / 総人口");
-    for (const [k, name] of [["tool_start", "道具の研究を始めたとき"], ["tool", "道具の時代に入ったとき"], ["bronze_start", "青銅の研究を始めたとき"], ["bronze", "青銅の時代に入ったとき"]]) row(name, m => m.at[k] ? `${num(m.at[k].villagers)} / ${num(m.at[k].pop)}` : "–");
+    for (const [k, name] of moments) row(name, m => m.at[k] ? `${num(m.at[k].villagers)} / ${num(m.at[k].pop)}` : "–");
     sec("そのときの担当(食料・木・金・石)");
-    for (const [k, name] of [["tool_start", "道具の研究を始めたとき"], ["bronze", "青銅の時代に入ったとき"]]) row(name, m => m.at[k] ? ["w_food", "w_wood", "w_gold", "w_stone"].map(w => num(m.at[k][w])).join("・") : "–");
-    sec("止まっていた時間");
-    row("町の人も進化も作っていない(道具の研究まで)", m => time(m.idle.tool)); row("同(道具に入ってから青銅の研究まで)", m => time(m.idle.bronze)); row("人口が家の上限に達していた", m => time(m.capped));
-    sec("青銅までに終えた研究");
-    const techs = m => m.done.filter(e => ICON[e.icon]?.kind === "tech"), names = [...new Set(list.flatMap(m => techs(m).sort((a, b) => a.t - b.t).map(e => iname(e.icon))))];
+    for (const [k, name] of moments) if (k !== "tool") row(name, m => m.at[k] ? ["w_food", "w_wood", "w_gold", "w_stone"].map(w => num(m.at[k][w])).join("・") : "–");
+    sec("町の人も進化も作っていない時間");
+    ages().forEach(([k, age], n) => row(`${n ? ages()[n - 1][1] + "に入ってから" : "開始から"}${age}の研究まで`, m => time(m.idle[k])));
+    sec("人口が家の上限に達していた時間"); row("合計", m => time(m.capped));
+    sec(`${AGES[goal]}までに終えた研究`);
+    const techs = m => m.done.filter(e => ICON[e.icon]?.kind === "tech"), names = [...new Set(list.flatMap(m => techs(m)).sort((a, b) => a.t - b.t).map(e => iname(e.icon)))];
     names.forEach(n => row(n, m => time(techs(m).find(e => iname(e.icon) === n)?.t)));
     if (!names.length) row("なし", () => "–");
-    sec("青銅までに作った数");
+    sec(`${AGES[goal]}までに作った数`);
     const made = m => { const c = {}; m.done.filter(e => isUnit(e.icon)).forEach(e => c[iname(e.icon)] = (c[iname(e.icon)] || 0) + e.n); return c; };
     [...new Set(list.flatMap(m => Object.keys(made(m))))].forEach(n => row(n, m => num(made(m)[n] ?? 0)));
     const title = m => { const k = el("i", { className: "key" }); k.style.background = color[m.id]; return el("th", {}, k, `${short(m)}\n${m.people}人戦`); };

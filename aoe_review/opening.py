@@ -1,6 +1,7 @@
-"""試合の序盤(開始から青銅の時代に入るまで)の要約。保存した結果 data.json だけから求める。"""
+"""試合の、開始から青銅か鉄の時代に入るまでの要約。保存した結果 data.json だけから求める。"""
 
-TOOL, BRONZE = 2, 3
+AGES = {"tool": 2, "bronze": 3, "iron": 4}          # スコア欄の時代の番号。石の時代が 1
+GOALS = ("bronze", "iron")
 
 
 def reached(game, ages, age):
@@ -45,12 +46,15 @@ def idle(busy, start, end):
     return round(end - start - sum(max(0, min(b, end) - max(a, start)) for a, b in merge(busy)), 1)
 
 
-def summary(data, kinds, conf):
-    """自分の序盤。kinds: {アイコンの鍵: 種類}"""
+def summary(data, kinds, conf, goal="bronze"):
+    """自分の、開始から goal の時代に入るまで。kinds: {アイコンの鍵: 種類}"""
     own, game = data["meta"]["own"], data["game"]
-    when = {p: [reached(game, b["age"], a) for a in (TOOL, BRONZE)] for p, b in data["board"].items()}
-    tool, bronze = when[own]
-    until = bronze if bronze is not None else data["meta"]["game_end"]
+    ages = list(AGES)[:list(AGES).index(goal) + 1]
+    when = {p: {a: reached(game, b["age"], AGES[a]) for a in ages} for p, b in data["board"].items()}
+    # スコア欄で読めなかった分は、生産欄で時代の進化が終わった時刻で補う
+    grown = [e["t"] for e in data["production"]["events"] if e["kind"] == "done" and kinds.get(e["icon"]) == "age"]
+    into = {a: when[own][a] if when[own][a] is not None else next(iter(grown[n:]), None) for n, a in enumerate(ages)}
+    until = into[goal] if into[goal] is not None else data["meta"]["game_end"]
     spans = [dict(s, kind=kinds.get(s["icon"])) for s in data["production"]["spans"] if s["start"] < until]
 
     def begun(t):
@@ -63,12 +67,14 @@ def summary(data, kinds, conf):
     readable = [p for p, b in data["board"].items() if any(v is not None for v in b["age"])]
 
     def rank(k):
-        """[何番目, 時代を読めた人数, 読めなかった人数]"""
+        """[何番目, 時代を読めた人数, 読めなかった人数]。自分の時刻をスコア欄で読めないときは、ほかの人も読めていないことがあるので出さない。"""
         mine = when[own][k]
         times = [when[p][k] for p in readable if when[p][k] is not None]
         return None if mine is None else [1 + sum(t < mine for t in times), len(readable), len(when) - len(readable)]
 
-    marks = {"tool_start": begun(tool), "tool": tool, "bronze_start": begun(bronze), "bronze": bronze}
+    marks = {}
+    for a in ages:
+        marks[a + "_start"], marks[a] = begun(into[a]), into[a]
     series = dict({k: data["series"][k] for k in ("pop", "cap", "food", "wood", "gold", "stone", "w_food", "w_wood", "w_gold", "w_stone", "idle")},
                   villagers=data["people"]["fixed"])
     row = lambda i: {k: v[i] for k, v in series.items()}
@@ -83,9 +89,10 @@ def summary(data, kinds, conf):
     capped = sum(min(game[i + 1], until) - game[i] for i in range(last)
                  if series["pop"][i] is not None and series["cap"][i] is not None and series["pop"][i] >= series["cap"][i])
     return {
-        "id": data["id"], "until": until, "marks": marks, "rank": {"tool": rank(0), "bronze": rank(1)},
+        "id": data["id"], "until": until, "marks": marks, "rank": {a: rank(a) for a in ages},
         "at": {k: row(at(game, t)) for k, t in marks.items() if t is not None},
-        "idle": {"tool": idle(busy, game[0], marks["tool_start"]), "bronze": idle(busy, tool, marks["bronze_start"])},
+        # 前の時代に入ってから、次の時代の研究を始めるまで
+        "idle": {a: idle(busy, into[ages[n - 1]] if n else game[0], marks[a + "_start"]) for n, a in enumerate(ages)},
         "capped": round(capped, 1),
         "spans": [{"icon": s["icon"], "start": s["start"], "end": min(s["end"], until), "waiting": s["waiting"]} for s in spans],
         "done": [{"icon": e["icon"], "t": e["t"], "n": e["n"]} for e in data["production"]["events"] if e["kind"] == "done" and e["t"] <= until],

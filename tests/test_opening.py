@@ -50,6 +50,18 @@ class Summary(unittest.TestCase):
         self.assertEqual((s["marks"]["bronze"], s["marks"]["bronze_start"], s["rank"]["bronze"], s["idle"]["bronze"]), (None, None, None, None))
         self.assertEqual((s["until"], "bronze" in s["at"]), (600, False))
 
+    def test_up_to_iron(self):
+        m = match()
+        m["production"]["spans"].append({"lane": 0, "icon": "a", "start": 380, "end": 449, "waiting": [], "cap_wait": 0})
+        m["production"]["events"] += [{"kind": "done", "icon": "a", "t": t, "n": 1} for t in (199, 299, 449)]
+        s = opening.summary(m, KINDS, CONF, "iron")
+        # 鉄の時代はスコア欄に出ていないので、生産欄の時刻を使い、順位は出さない
+        self.assertEqual((s["marks"]["iron_start"], s["marks"]["iron"], s["until"]), (380, 449, 449))
+        self.assertEqual((s["rank"]["iron"], s["rank"]["bronze"]), (None, [1, 2, 1]))
+        self.assertEqual(s["idle"], {"tool": 10, "bronze": 30, "iron": 80})
+        self.assertEqual([e["t"] for e in s["done"] if e["icon"] == "t"], [280, 350])
+        self.assertEqual(opening.summary(m, KINDS, CONF)["until"], 300)
+
     def test_cut_and_merge(self):
         self.assertEqual(opening.cut([[0, 10]], [[2, 4], [3, 5], [9, 12]]), [[0, 2], [5, 9]])
         self.assertEqual(opening.merge([[5, 6], [0, 2], [1, 3], [4, 4]]), [[0, 3], [5, 6]])
