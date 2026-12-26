@@ -42,14 +42,16 @@ async function start() {
   await load($("match").value);
 }
 
+let shown = "review";
 function tab(name) {
+  shown = name;
   for (const n of ["review", "setup", "post", "table", "icons"]) $(n).hidden = n !== name;
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
   if (name !== "review") video.pause(); else redraw();
 }
 
 async function load(id) {
-  say("読み込んでいます…");
+  say("読み込んでいます…"); const before = shown;
   video.pause();
   const [d, icons, notes] = await Promise.all([get(`/match/${id}/data.json`), get("/api/icons"), get(`/match/${id}/notes`)]);
   if (d.version !== 2) return say(`この試合は古い形の解析結果です。録画があれば、このフォルダに置いて「振り返りを開く.command」をもう一度実行してください。録画が無ければ、python3 -m aoe_review.analyze ${id} --reuse で計算をやり直してください。`);
@@ -57,7 +59,7 @@ async function load(id) {
   Object.assign(axis, { from: 0, to: D.meta.game_end, cursor: D.game[0], hover: null, select: null });
   RECORDING = MATCHES.find(m => m.id === id)?.recording; $("source").hidden = !RECORDING; source("map");
   teams(); buildCharts(); filters(); events(); setup(); postgame(); table(); icons_(); selection();
-  say(""); tab("review"); setTime(D.game[0], false);
+  say(""); tab(shown === before ? "review" : shown); setTime(D.game[0], false);
 }
 
 // チームの印。同じチームは同じ形で、色は各プレイヤーの色。0〜1の正方形の中の頂点で、空は丸
