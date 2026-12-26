@@ -143,6 +143,38 @@ def run(path, conf, library, out, log=print):
     }
 
 
+def relabel(raw, video, conf, pids):
+    """pids のプレイヤーの地図の点だけを、残してあるミニマップの動画から読み直す。色の決まりを直したときに、録画が無くても使える。"""
+    mc = conf["minimap"]
+    w, h = conf["regions"]["minimap"][2:]
+    inside = minimap.diamond((h, w), mc["corners"])
+    small = {**conf, "frame": {"width": w, "height": h}}
+    every = int(raw["fps"] / mc["fps"])
+    out, buf = [], []
+
+    def flush():
+        new = minimap.classify(np.stack(buf), mc, inside)
+        a = sum(map(len, out))
+        old = unpack_labels(raw["labels"][a:a + len(new)], w)
+        if len(old) != len(new):
+            raise RuntimeError("ミニマップの動画の長さが合いません")
+        old[np.isin(old, pids)] = 0
+        out.append(np.packbits(_planes(np.where((old == 0) & np.isin(new, pids), new, old)), axis=-1))
+        buf.clear()
+
+    for i, f in enumerate(media.stream(video, small, 0, len(raw["clock"]), raw["fps"], {"map": [0, 0, w, h]}, (w, h))):
+        if i % every == 0:
+            buf.append(f["map"])
+            if len(buf) == conf["batch_frames"]:
+                flush()
+    if buf:
+        flush()
+    labels = np.concatenate(out)
+    if len(labels) != len(raw["labels"]):
+        raise RuntimeError("ミニマップの動画の長さが合いません")
+    return labels
+
+
 def save(raw, path):
     """点の配列はほとんどが 0 なので、よく縮む。"""
     with gzip.open(path, "wb", compresslevel=3) as f:

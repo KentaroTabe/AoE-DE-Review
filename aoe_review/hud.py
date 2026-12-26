@@ -113,6 +113,19 @@ def green_edge(tint, threshold):
     return (left + right).argmin(1)
 
 
+def edge_on_green_art(tint, art, conf):
+    """絵そのものが緑を含むアイコンの、進捗の緑の右端。塗られた列と塗られていない列の、予想される緑みとの食い違いで決める。
+
+    tint: (列) 枠の緑み  art: (高さ, 幅, 3) 塗りの無い絵
+    """
+    base, slope = conf["green_paint"]
+    plain = (art[..., 1] - art[..., 0]).mean(0)
+    painted = base + slope * (art @ np.array([0.3, 0.59, 0.11], np.float32)).mean(0)
+    off = np.concatenate([[0], np.cumsum(np.abs(tint - painted))])
+    on = np.concatenate([np.cumsum(np.abs(tint - plain)[::-1])[::-1], [0]])
+    return int((off + on).argmin())
+
+
 def tile_features(tiles, conf):
     """枠の塗り(進捗の緑・待機の黄)を除いた明るさと、進捗・待機の有無。
 
@@ -250,6 +263,10 @@ def read_queue(queue, conf, library):
     sim = icon_vectors(f, conf) @ lib.T
     best = sim.argmax(1)
     top = sim.max(1)
+    greenish = green_edge((art[..., 1] - art[..., 0]).mean(1), conf["green_tint"]) > 0
+    for m in np.nonzero(greenish[best] & ~yellow & (top >= conf["icon_match"]))[0]:
+        t = flat[m].astype(np.float32)
+        edge[m] = edge_on_green_art((t[..., 1] - t[..., 0]).mean(0), art[best[m]], conf)
     # 枠は左から詰まるので、確かな枠より左はすべて枠とみなす
     strong = (top >= conf["icon_match"]).reshape(n, k)
     count = (strong * np.arange(1, k + 1)).max(1)

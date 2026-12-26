@@ -28,9 +28,9 @@
   ],
   "score": [
    1556,
-   738,
+   698,
    364,
-   134
+   174
   ],
   "minimap": [
    1508,
@@ -155,7 +155,7 @@
  },
  "score": {
   "rows": 8,
-  "bottom_row": 5,
+  "bottom_row": 7,
   "row0": 10,
   "pitch": 20,
   "x": [
@@ -209,14 +209,45 @@
    ],
    "step": 2,
    "merge": 0.8,
-   "min_samples": 6
+   "min_samples": 6,
+   "min_progress": 3
   },
   "count_center": 8,
   "count_center_slack": 1.5,
   "green_tint": 28,
   "green_shift": 18,
   "same_icon": 0.8,
-  "same_icon_waiting": 0.55
+  "same_icon_waiting": 0.55,
+  "catalog": {
+   "tech": [
+    42,
+    6,
+    5
+   ],
+   "unit": [
+    29,
+    -1,
+    -1
+   ],
+   "villagers": [
+    "町の人"
+   ],
+   "ages": [
+    "道具の時代",
+    "青銅の時代",
+    "鉄の時代"
+   ],
+   "upgrade_suffix": "(改良)",
+   "elite": [
+    41,
+    5,
+    5
+   ]
+  },
+  "green_paint": [
+   165,
+   -0.6
+  ]
  },
  "player_colors": {
   "1": [
@@ -250,14 +281,14 @@
    10
   ],
   "7": [
-   150,
-   150,
-   150
+   155,
+   0,
+   235
   ],
   "8": [
-   0,
-   230,
-   230
+   20,
+   235,
+   215
   ]
  },
  "production": {
@@ -341,18 +372,18 @@
    "7": {
     "rgb": [
      150,
-     150,
-     150
+     2,
+     240
     ],
-    "distance": 1
+    "distance": 90
    },
    "8": {
     "rgb": [
-     0,
-     230,
-     230
+     22,
+     186,
+     138
     ],
-    "distance": 90
+    "distance": 60
    }
   },
   "contact": {
@@ -406,7 +437,15 @@
   "color_distance": 70,
   "median": 7,
   "step_seconds": 10,
-  "quality": 88
+  "quality": 88,
+  "names": [
+   50,
+   224,
+   195,
+   588
+  ],
+  "names_scale": 3,
+  "names_pixels": 60
  },
  "server": {
   "port": 8931,
@@ -470,6 +509,26 @@
  "recording": {
   "delete_after_analysis": true,
   "duration_slack_seconds": 2,
-  "max_unread": 0.2
- }
+  "max_unread": 0.2,
+  "min_score_share": 0.5
+ },
+ "civilizations": [
+  "アッシリア",
+  "エジプト",
+  "カルタゴ",
+  "ギリシア",
+  "シャン",
+  "シュメール",
+  "バビロニア",
+  "パルミュラ",
+  "ヒッタイト",
+  "フェニキア",
+  "ペルシア",
+  "マケドニア",
+  "ミノア",
+  "ローマ",
+  "大和",
+  "朝鮮"
+ ],
+ "civilization_match": 0.6
 }

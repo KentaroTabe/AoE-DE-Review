@@ -6,6 +6,7 @@
     python3 -m aoe_review.analyze 試合の番号 --reuse  同じ。録画を消したあとはこちら(番号は matches/ のフォルダ名)
 """
 import argparse
+import difflib
 import hashlib
 import io
 import json
@@ -94,7 +95,14 @@ def teams_of(scores, players):
         mate = next((q for q in team if both[min(p, q), max(p, q)] and
                      same[min(p, q), max(p, q)] / both[min(p, q), max(p, q)] > 0.9), None)
         team[p] = team[mate] if mate else len(set(team.values())) + 1
-    return team
+    # 平均が自分の点と違うのに相手が見つからない人が居て、点の読めなかった人が1人だけなら、その2人は味方
+    unread = [p for p in players if not any(p in s for s in scores)]
+    alone = [p for p in players if p not in unread and sum(t == team[p] for t in team.values()) == 1
+             and np.mean([s[p][0] != s[p][1] for s in scores if p in s]) > 0.9]
+    if len(unread) == len(alone) == 1:
+        team[unread[0]] = team[alone[0]]
+    order = sorted(set(team.values()))
+    return {p: order.index(t) + 1 for p, t in team.items()}
 
 
 def eliminated_at(scores, pid, hold):
@@ -164,7 +172,8 @@ def take_stills(raw, conf, video, out):
         Image.fromarray(img).save(out / name, quality=conf["postgame"]["quality"])
         return name
 
-    seen = [i for i, s in enumerate(raw["scores"]) if len(s) == len(players)]
+    most = max(map(len, raw["scores"]))
+    seen = [i for i, s in enumerate(raw["scores"]) if s and len(s) == most]
     names = []
     for i in sorted({seen[len(seen) * k // 6] for k in range(1, 6)}) if seen else []:
         frame = next(media.stream(video, conf, i / raw["fps"], 1, 1, {"score": conf["regions"]["score"]}, size))
@@ -202,6 +211,29 @@ def read_names(raw, conf, exe, folder, players):
     return {p: v.most_common(1)[0][0] for p, v in votes.items() if v}, unread
 
 
+def civilization(text, conf):
+    """文明名は決まっているので、文字認識の小さな読み違いを最も近い名前に寄せる。"""
+    return next(iter(difflib.get_close_matches(text, conf["civilizations"], 1, conf["civilization_match"])), text)
+
+
+def read_timeline_names(raw, conf, exe, folder):
+    """試合後のタイムラインにある名前と文明。({番号: (名前, 文明)}, 読めなかった枚数)
+
+    全員が載るので、スコア欄で読めなかった人を補える。
+    """
+    c = conf["postgame"]
+    name = next((n for _, n, plot in raw["stills"]["post"] if plot and (folder / n).exists()), None)
+    if name is None:
+        return {}, 0
+    x, y, w, h = c["names"]
+    im = Image.open(folder / name).convert("RGB").crop((x, y, x + w, y + h))
+    p = folder / "timeline_names.png"
+    im.resize((w * c["names_scale"], h * c["names_scale"]), Image.BICUBIC).save(p)
+    words, unread = media.ocr(exe, [p], folder / "ocr.json", conf["ocr"]["timeout_seconds"])
+    p.unlink()
+    return postgame.timeline_names(np.asarray(im), words[str(p)], conf["player_colors"], c["names_scale"], c["color_distance"], c["names_pixels"]), unread
+
+
 def read_setup(raw, conf, exe, folder):
     """試合前の設定画面の [{タブ, 画像, 項目}]。(一覧, 読めなかった枚数)"""
     shots = [s for s in raw["stills"]["setup"] if (folder / s[2]).exists()]
@@ -234,13 +266,16 @@ def build(raw, conf, library, out, log=say):
     cut = slice(first, last + 1)
     at = lambda i: round(float(game[max(0, min(n - 1, i))]), 1)
     scores = raw["scores"][cut]
-    players = steady_players(scores)
-    scores = [{p: v for p, v in s.items() if p in players} for s in scores]
     exe = media.ocr_tool(ROOT / ".cache")
+    listed, unread = read_timeline_names(raw, conf, exe, out)
+    steady = steady_players(scores)
+    players = sorted({*steady, *listed})
+    scores = [{p: v for p, v in s.items() if p in steady} for s in scores]
     log("  名前と試合後の画面を読んでいます…" if exe else "  文字認識が使えないため、名前と戦績表は画像だけ残します")
-    named, unread = read_names(raw, conf, exe, out, players)
-    setup, more = read_setup(raw, conf, exe, out)
-    unread += more
+    named, more = read_names(raw, conf, exe, out, players)
+    named = {p: (n, civilization(c, conf)) for p, (n, c) in {**listed, **named}.items()}
+    setup, more2 = read_setup(raw, conf, exe, out)
+    unread += more + more2
     own = next((p for p, v in named.items() if v[0] == "あなた"), players[0])
     names = {p: named.get(p, (f"プレイヤー{p}", ""))[0] for p in players}
     team = teams_of(scores, players)
@@ -375,6 +410,11 @@ def build(raw, conf, library, out, log=say):
         "settings": conf["events"],
     }
     quality["ocr_unread"] = unread
+    shown_rows = max(1, sum(bool(s) for s in scores))
+    quality["score_seen"] = {p: round(sum(p in s for s in scores) / shown_rows, 2) for p in players}
+    quality["unnamed"] = [p for p in players if p not in named]
+    told = next((v for s in setup for k, v in s["fields"] if k == "プレイヤー" and v.isdigit()), None)
+    quality["players"] = [len(players), int(told) if told else None]
     (out / "data.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return data
 
@@ -434,6 +474,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="AoE DE の録画を解析する")
     ap.add_argument("video", help="録画のファイル。--reuse のときは試合の番号でもよい")
     ap.add_argument("--reuse", action="store_true", help="保存済みの読みを使い、動画の読み出しを省く")
+    ap.add_argument("--remap", nargs="+", type=int, metavar="番号", help="--reuse のとき、この番号のプレイヤーの点をミニマップの動画から読み直す")
     ap.add_argument("--keep", action="store_true", help="解析が終わっても録画を消さない")
     ap.add_argument("--out", default=str(ROOT / "matches"))
     a = ap.parse_args(argv)
@@ -451,6 +492,10 @@ def main(argv=None):
     before = None
     if a.reuse and cache.exists():
         raw = extract.load(cache)
+        if a.remap:
+            say("  ミニマップの動画から点を読み直しています…")
+            raw["labels"] = extract.relabel(raw, out / "map.mp4", conf, a.remap)
+            extract.save(raw, cache)
     else:
         before = discard.stamp(video)
         raw = extract.run(video, conf, library, out, say)
@@ -467,8 +512,10 @@ def main(argv=None):
     if data["quality"]["ocr_unread"]:
         print("  文字認識を使えなかったため、名前や戦績表の一部が空いています。"
               "Mac が空いているときに --reuse を付けて解析し直すと埋まります。")
-    if raw["new_icons"]:
-        print(f"  初めて見る生産アイコンが {len(raw['new_icons'])} 種ありました。閲覧画面の「アイコン」で名前を付けられます。")
+    fresh = [i for i in library.items if i["key"] in raw["new_icons"] and not i["verified"]]
+    if fresh:
+        nameless = sum(i["name"].startswith("未登録") for i in fresh)
+        print(f"  初めて見る生産アイコンが {len(fresh)} 種ありました(うち名前の分からないもの {nameless} 種)。閲覧画面の「アイコン」で確かめて、直せます。")
     if before and conf["recording"]["delete_after_analysis"] and not a.keep:
         discard.discard(video, before, out, conf["recording"], say)
     return 0

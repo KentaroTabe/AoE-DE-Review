@@ -333,10 +333,10 @@ function table() {
     el("div", { className: "wrap" }, el("table", { className: "data" }, el("tr", {}, ...head.map(h => el("th", { textContent: h }))), ...rows.map(r => el("tr", {}, ...r.map(v => el("td", { textContent: v ?? "" })))))));
 }
 function icons_() {
-  const used = new Set(D.icons), list = Object.values(ICON).sort((a, b) => used.has(b.key) - used.has(a.key) || a.verified - b.verified);
+  const used = new Set(D.icons), list = Object.values(ICON).sort((a, b) => a.verified - b.verified || used.has(b.key) - used.has(a.key));
   $("icons").replaceChildren(el("p", { textContent: "生産欄のアイコンと名前の対応です。直すと、すべての試合の表示に反映されます。「推定」は費用と絵から付けた名前で、ゲーム内の表記と違うかもしれません。種類(ユニット/研究)を直したときは、解析の計算をやり直すと数え方にも反映されます。" }),
     el("ul", {}, ...list.map(i => {
-      const name = el("input", { value: i.name, maxLength: 40, ariaLabel: "名前" }), kind = el("select", { ariaLabel: "種類" }, ...[["villager", "町の人"], ["unit", "ユニット"], ["tech", "研究"], ["age", "時代の進化"]].map(([v, t]) => el("option", { value: v, textContent: t, selected: v === i.kind }))), st = el("small", { textContent: (i.verified ? "確認済み" : "推定") + (used.has(i.key) ? "" : "・この試合では未使用") });
+      const name = el("input", { value: i.name, maxLength: 40, ariaLabel: "名前" }), kind = el("select", { ariaLabel: "種類" }, ...[["villager", "町の人"], ["unit", "ユニット"], ["tech", "研究"], ["age", "時代の進化"]].map(([v, t]) => el("option", { value: v, textContent: t, selected: v === i.kind }))), st = el("small", { textContent: (i.verified ? "確認済み" : "推定") + (i.catalog ? "・録画では未出" : used.has(i.key) ? "" : "・この試合では未使用") });
       const save = async () => { try { const r = await post("/api/icons", { key: i.key, name: name.value, kind: kind.value }); ICON[i.key] = r; st.textContent = "保存しました"; buildCharts(); events(); table(); selection(); } catch (e) { st.textContent = "保存できませんでした: " + e.message; } };
       name.onchange = kind.onchange = save; return el("li", {}, el("img", { src: `/icons/${i.file}`, alt: i.name }), el("div", {}, name, kind, " ", st));
     })));

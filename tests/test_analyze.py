@@ -7,8 +7,9 @@ import urllib.request
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
-from aoe_review import analyze, media, postgame, serve
+from aoe_review import analyze, import_icons, media, postgame, serve
 from aoe_review.icons import Library
 
 
@@ -46,6 +47,25 @@ class Board(unittest.TestCase):
         self.assertEqual(t["b"], t["d"])
         self.assertNotEqual(t["a"], t["b"])
 
+    def test_unseen_player_joins_the_one_with_an_absent_partner(self):
+        scores = [{"1": (50, 60, 1, 0, False), "2": (70, 60, 1, 0, False), "8": (90, 80, 1, 0, False)}] * 5
+        self.assertEqual(analyze.teams_of(scores, ["1", "2", "7", "8"]), {"1": 1, "2": 1, "7": 2, "8": 2})
+        scores = [{"1": (50, 60, 1, 0, False), "2": (70, 60, 1, 0, False), "8": (80, 80, 1, 0, False)}] * 5       # 8 は1人のチーム
+        self.assertEqual(len(set(analyze.teams_of(scores, ["1", "2", "7", "8"]).values())), 3)
+
+    def test_civilization_names_are_pulled_to_the_list(self):
+        conf = {"civilizations": ["パルミュラ", "シャン", "朝鮮"], "civilization_match": 0.6}
+        self.assertEqual([analyze.civilization(t, conf) for t in ("バルミュラ", "シヤン", "朝鮮", "未知の国")], ["パルミュラ", "シャン", "朝鮮", "未知の国"])
+
+    def test_timeline_names_by_color(self):
+        palette = {"4": [155, 110, 5], "5": [245, 150, 15], "7": [155, 0, 235]}
+        img = np.full((180, 200, 3), 55, np.uint8)
+        for y, c in ((20, palette["5"]), (50, palette["5"]), (90, palette["4"]), (120, palette["4"]), (160, palette["7"])):
+            img[y - 5:y + 5, 100:112] = c
+            img[y - 5:y + 5, 112:116] = np.array(c) // 2 + 60          # 字の縁
+        words = [(0, y * 3, 1.0, t) for y, t in ((20, "あ"), (50, "シュメール"), (90, "い"), (120, "バビロニア"), (160, "片方だけ"))]
+        self.assertEqual(postgame.timeline_names(img, words, palette, 3, 70, 60), {"5": ("あ", "シュメール"), "4": ("い", "バビロニア")})
+
     def test_elimination_needs_a_lasting_mark(self):
         mark = [False] * 5 + [True] + [False] * 10 + [True] * 20
         scores = [{"1": (1, 1, 1, 0, m)} for m in mark]
@@ -70,6 +90,23 @@ class Icons(unittest.TestCase):
             lib.rename(b, "石壁")
             lib.save()
             self.assertEqual(Library(d).canonical(), {a: a, b: a})
+
+
+class ImportIcons(unittest.TestCase):
+    def test_pictures_become_named_tiles_once(self):
+        conf = json.loads(analyze.CONFIG.read_text(encoding="utf-8"))["queue"]
+        rng = np.random.default_rng(0)
+        with tempfile.TemporaryDirectory() as d:
+            for group, name, size in (("unit", "投石機", 80), ("unit", "町の人", 80), ("tech", "投石機", 42), ("tech", "車", 42), ("tech", "鉄の時代", 42)):
+                p = Path(d, "src", group)
+                p.mkdir(parents=True, exist_ok=True)
+                Image.fromarray(rng.integers(0, 255, (size, size, 3), np.uint8)).save(p / f"{name}.png")
+            lib = Library(Path(d, "lib"))
+            self.assertEqual(len(import_icons.add_all(lib, Path(d, "src"), conf)), 6)
+            self.assertEqual({(i["kind"], i["name"]) for i in lib.items}, {("unit", "投石機"), ("villager", "町の人"), ("tech", "投石機(改良)"), ("tech", "車"), ("age", "鉄の時代")})
+            self.assertEqual(import_icons.add_all(lib, Path(d, "src"), conf), [])
+            tile = import_icons.as_tile(Image.open(Path(d, "src/tech/車.png")), conf["catalog"]["tech"], conf["box"])
+            self.assertTrue(np.array_equal(tile, np.asarray(Image.open(Path(d, "src/tech/車.png")), np.float32)[5:36, 6:38]))
 
 
 class Server(unittest.TestCase):

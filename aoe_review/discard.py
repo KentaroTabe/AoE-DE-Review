@@ -33,6 +33,14 @@ def problems(video, before, out, conf):
     lost = [s["file"] for s in data["setup"] + data["post"] if not (out / s["file"]).is_file()]
     if lost:
         bad.append("残すはずの画面が無い: " + "、".join(lost))
+    q = data["quality"]
+    found, told = q["players"]
+    if told and told != found:
+        bad.append(f"プレイヤーが {told} 人のはずなのに {found} 人しか見つからない")
+    if q["unnamed"]:
+        bad.append(f"名前と文明を読めないプレイヤーが {len(q['unnamed'])} 人いる")
+    if [p for p, v in q["score_seen"].items() if v < conf["min_score_share"]]:
+        bad.append("スコア欄を読めないプレイヤーがいる")
     weak = unread(data["quality"], conf["max_unread"])
     if weak:
         bad.append("読めなかった数字が多い: " + "、".join(weak))

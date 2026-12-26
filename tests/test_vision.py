@@ -1,11 +1,13 @@
 """合成した絵で、画面の読み取りとグラフの読み取りを確かめる。"""
 import json
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
-from aoe_review import extract, glyphs, hud, minimap, popgraph
+from aoe_review import extract, glyphs, hud, icons, minimap, popgraph
 from aoe_review.icons import Library
 
 CONF = json.loads((Path(hud.__file__).with_name("config.json")).read_text(encoding="utf-8"))
@@ -48,7 +50,8 @@ class Queue(unittest.TestCase):
     def setUp(self):
         self.c = CONF["queue"]
         self.lib = Library()
-        self.art = dict(self.lib.art())
+        self.every = self.lib.art() + self.lib.art(catalog=True)
+        self.art = dict(self.every)
         self.rng = np.random.default_rng(0)
 
     def draw(self, slots):
@@ -72,7 +75,7 @@ class Queue(unittest.TestCase):
             if same[key] != key:
                 continue                      # 待機中の姿だけの見本
             for progress in (0.0, 0.5):
-                r = hud.read_queue(self.draw([(key, progress, "normal")]), self.c, self.lib.art())[0]
+                r = hud.read_queue(self.draw([(key, progress, "normal")]), self.c, self.every)[0]
                 self.assertEqual(len(r), 1, key)
                 self.assertEqual(same.get(r[0]["icon"]), key)
                 self.assertAlmostEqual(r[0]["progress"], progress, delta=0.1)
@@ -83,8 +86,49 @@ class Queue(unittest.TestCase):
         self.assertEqual([t["icon"] for t in r], [a, b])
         self.assertEqual([t["state"] for t in r], ["normal", "waiting"])
 
+    def test_still_ground_is_not_learned_but_a_growing_slot_is(self):
+        """画面が止まっている間の地面を、アイコンとして覚えない。"""
+        with tempfile.TemporaryDirectory() as d:
+            still = np.concatenate([hud.tiles_of(self.draw([]), self.c)[0, :1]] * 12)
+            self.assertEqual(icons.learn(Library(d), still, self.c), [])
+            key = next(i["key"] for i in self.lib.items if i["name"] == "車")
+            growing = np.concatenate([hud.tiles_of(self.draw([(key, p / 12, "normal")]), self.c)[0, :1] for p in range(12)])
+            self.assertEqual(len(icons.learn(Library(d), growing, self.c)), 1)
+            named = Library(Path(d, "named"))          # 似た絵が辞書にあれば、その名前が付く
+            named.add(self.art[key], "tech", "車", True, catalog=True)
+            new = icons.learn(named, growing, self.c)
+            self.assertEqual([(i["name"], i["verified"]) for i in named.items if i["key"] in new], [("車", False)])
+            self.assertEqual(icons.learn(named, growing, self.c), [])
+
+    def test_catalog_pictures_are_not_used_for_reading(self):
+        with tempfile.TemporaryDirectory() as d:
+            lib = Library(d)
+            a = lib.add(np.zeros((31, 32, 3)), "tech", "石壁", True, catalog=True)
+            b = lib.add(np.full((31, 32, 3), 90), "tech", "石壁", True)
+            self.assertEqual([k for k, _ in lib.art()], [b])
+            self.assertEqual(lib.canonical(), {a: b, b: b})
+
     def test_background_alone_is_not_a_slot(self):
         self.assertEqual(hud.read_queue(self.draw([]), self.c, self.lib.art())[0], [])
+
+
+class Relabel(unittest.TestCase):
+    def test_only_the_named_players_are_read_again(self):
+        """直した色の番号だけを地図の動画から読み直し、ほかの番号は元の読みを残す。"""
+        w, h = CONF["regions"]["minimap"][2:]
+        old = np.zeros((3, h, w), np.uint8)
+        old[:, 90:94, 100:104] = 1               # 動画には無いが、触らない番号なので残る
+        old[:, 100:104, 200:204] = 7             # 読み直すと消える
+        frame = np.zeros((h, w, 3), np.uint8)
+        frame[110:114, 150:154] = CONF["minimap"]["colors"]["7"]["rgb"]
+        frame[90:94, 250:254] = CONF["minimap"]["colors"]["1"]["rgb"]
+        raw = {"fps": CONF["minimap"]["fps"], "clock": [None] * 3,
+               "labels": np.packbits(extract._planes(old), axis=-1)}
+        with mock.patch.object(extract.media, "stream", return_value=[{"map": frame}] * 3):
+            new = extract.unpack_labels(extract.relabel(raw, "map.mp4", {**CONF, "batch_frames": 2}, [7, 8]), w)
+        want = np.where(old == 7, 0, old)
+        want[:, 110:114, 150:154] = 7
+        self.assertTrue(np.array_equal(new, want))
 
 
 class PopulationGraph(unittest.TestCase):

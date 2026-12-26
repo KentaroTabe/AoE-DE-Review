@@ -6,7 +6,7 @@ from unittest import mock
 
 from aoe_review import discard
 
-CONF = {"delete_after_analysis": True, "duration_slack_seconds": 2, "max_unread": 0.2}
+CONF = {"delete_after_analysis": True, "duration_slack_seconds": 2, "max_unread": 0.2, "min_score_share": 0.5}
 
 
 class Discard(unittest.TestCase):
@@ -31,6 +31,7 @@ class Discard(unittest.TestCase):
         self.before = discard.stamp(self.video)
 
     def save(self, quality):
+        quality = {"players": [2, 2], "unnamed": [], "score_seen": {"1": 1.0, "2": 0.6}, **quality}
         (self.out / "data.json").write_text(json.dumps({"setup": [{"file": "setup0.jpg"}], "post": [], "quality": quality}))
 
     def run_it(self):
@@ -69,6 +70,17 @@ class Discard(unittest.TestCase):
     def test_kept_when_many_numbers_are_unread(self):
         self.save({"samples": 100, "missing": {"food": 21, "idle": 0}})
         self.kept("food")
+
+    def test_kept_when_a_player_is_missed(self):
+        ok = {"samples": 100, "missing": {}}
+        self.save({**ok, "players": [7, 8]})
+        self.kept("8 人のはず")
+        self.save({**ok, "unnamed": ["3"]})
+        self.kept("名前と文明")
+        self.save({**ok, "score_seen": {"1": 0.35}})
+        self.kept("スコア欄")
+        self.save({**ok, "players": [6, None]})       # 設定画面が映っていない録画
+        self.assertTrue(self.run_it())
 
     def test_kept_when_readings_are_incomplete(self):
         del self.raw["stills"]

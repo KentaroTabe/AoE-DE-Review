@@ -1,6 +1,6 @@
 :root{color-scheme:dark;--page:#101010;--surface:#191919;--raise:#242424;--line:#333;--text:#efefef;--sub:#9c9c9c;--accent:#338ced;
  --food:#e76624;--wood:#00a888;--gold:#d28e05;--stone:#9887ef;--idle:#e24d8b;
- --p1:#5b8cff;--p2:#e5304a;--p3:#f0e82a;--p4:#a8781c;--p5:#f7991e;--p6:#2fe04a;--p7:#a8a8a8;--p8:#2fd6d6}
+ --p1:#5b8cff;--p2:#e5304a;--p3:#f0e82a;--p4:#a8781c;--p5:#f7991e;--p6:#2fe04a;--p7:#b45cff;--p8:#2fd6d6}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--page);color:var(--text);font:14px/1.6 -apple-system,"Hiragino Sans",sans-serif}
