@@ -304,11 +304,12 @@ def build(raw, conf, library, out, log=say):
     villager = {i["key"] for i in library.items if i["kind"] == "villager"}
     c = conf["production"]
     same = library.canonical()
-    frames = [None if q and any(t["icon"] is None for t in q) else [dict(t, icon=same.get(t["icon"], t["icon"])) for t in q]
-              for q in raw["queue"][cut]]
+    frames = [[dict(t, icon=same.get(t["icon"], t["icon"])) for t in q] for q in raw["queue"][cut]]
+    partial = {i: [t for t in q if t["icon"]] for i, q in enumerate(frames) if any(t["icon"] is None for t in q)}
+    frames = [None if i in partial else q for i, q in enumerate(frames)]
     quality["queue_unreadable"] = sum(f is None for f in frames)
     frames = production.steady_counts(production.drop_blips(production.drop_ghosts(frames), c["blip_frames"]))
-    events, spans = production.track(frames, c, techs)
+    events, spans = production.track(frames, c, techs, partial)
     # 試合が終わると生産欄も消える。これは取消ではない
     events = [e for e in events if not (e["kind"] == "canceled" and e["i"] >= n - 2 * c["blip_frames"])]
     for s in spans:

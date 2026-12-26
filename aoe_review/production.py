@@ -102,8 +102,11 @@ def steady_counts(frames, max_len=2):
     return out
 
 
-def track(frames, conf, techs=()):
+def track(frames, conf, techs=(), partial=None):
     """frames: コマごとの枠の一覧（None は読めないコマ）。
+
+    partial: {コマ: 読めた枠} 一部の枠だけ読めないコマ。研究は同時に1つしか無いので、枠のつながりが分からなくても
+    進捗だけは追える。追わないと、読めない間に終わった研究を取消と数えてしまう。
 
     戻り値は出来事の一覧。kind は
       queued   予約が n 件増えた
@@ -120,6 +123,9 @@ def track(frames, conf, techs=()):
     open_spans = {}
     for i, cur in enumerate(frames):
         if cur is None:
+            seen = {t["icon"]: t for t in (partial or {}).get(i, ()) if t["icon"] in techs}
+            prev = [dict(p, progress=seen[p["icon"]]["progress"], state=seen[p["icon"]]["state"])
+                    if p["icon"] in seen and seen[p["icon"]]["progress"] >= p["progress"] else p for p in prev]
             continue
         gap = i - last
         last = i

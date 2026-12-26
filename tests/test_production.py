@@ -66,6 +66,19 @@ class Track(unittest.TestCase):
         self.assertEqual(kinds(ev, "done"), [(2, "t", 1)])
 
 
+class PartlyUnreadable(unittest.TestCase):
+    def test_research_that_ends_while_a_neighbour_is_unreadable(self):
+        """隣の枠を読めないコマでも研究の進捗は追う。追わないと、完成が取消になる。"""
+        a = tile("t", 0.6)
+        frames = [[tile("t", 0.55)], [a], None, None, []]
+        part = {2: [tile("t", 0.8)], 3: [tile("t", 1.0)]}
+        events, _ = production.track(frames, CONF, {"t"}, part)
+        self.assertEqual([e["kind"] for e in events], ["queued", "done"])
+        events, _ = production.track(frames, CONF, {"t"})
+        self.assertEqual([e["kind"] for e in events], ["queued", "canceled"])
+        self.assertEqual(a["progress"], 0.6)
+
+
 class Cleanup(unittest.TestCase):
     def test_short_blank_becomes_missing(self):
         f = [[tile("v", 0.3)], [], [], [tile("v", 0.4)]]
