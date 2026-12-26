@@ -2,7 +2,7 @@
 
     python3 -m aoe_review.import_icons フォルダ
 
-フォルダの中は tech/名前.png(42x42 の研究アイコン)、unit/名前.png(80x80 のユニットの絵)。
+フォルダの中は tech/名前.png(42x42 の研究アイコン)、unit/名前.png(80x80 のユニットの絵)、building/名前.png(80x80 の建物の絵)。
 同じ名前の見本がすでにあれば、似ていないときだけ足す。録画で初めて見つけたアイコンに、似た絵の名前が付く。
 """
 import json
@@ -25,6 +25,8 @@ def as_tile(image, place, box):
 
 
 def kind_of(folder, name, conf):
+    if folder == "building":
+        return "building"
     if folder == "unit":
         return "villager" if name in conf["villagers"] else "unit"
     return "age" if name in conf["ages"] else "tech"
@@ -36,6 +38,7 @@ def add_all(library, folder, conf):
     units = {p.stem for p in Path(folder, "unit").glob("*.png")}
     jobs = [(p, "unit", c["unit"]) for p in sorted(Path(folder, "unit").glob("*.png"))]
     jobs += [(p, "tech", c["tech"]) for p in sorted(Path(folder, "tech").glob("*.png"))]
+    jobs += [(p, "building", c["building"]) for p in sorted(Path(folder, "building").glob("*.png"))]
     # 上位のユニットへの改良は、ユニットと同じ絵が研究の大きさで出ることがある
     techs = {p.stem for p in Path(folder, "tech").glob("*.png")}
     jobs += [(p, "tech", c["elite"]) for p in sorted(Path(folder, "unit").glob("*.png")) if p.stem in techs]

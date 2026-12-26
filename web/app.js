@@ -267,7 +267,7 @@ function events() {
   const all = [...D.events, ...NOTES.map((n, i) => ({ t: n.t, kind: "note", text: n.text, note: i }))].sort((a, b) => a.t - b.t).filter(e => filter === "all" ? !e.minor : GROUP[e.kind] === filter);
   $("events").replaceChildren(...all.map(e => {
     const k = el("i", { className: "key" }); k.style.background = e.kind === "note" ? "#efefef" : e.player ? pcolor(e.player) : e.players ? `linear-gradient(90deg,${pcolor(e.players[0])} 50%,${pcolor(e.players.find(p => player(p).team !== player(e.players[0]).team))} 50%)` : "#777";
-    const text = e.kind === "tech" ? `${iname(e.icon)}の研究が完了した` : e.kind === "note" ? `メモ: ${e.text}` : e.text;
+    const text = e.kind === "tech" ? iname(e.icon) + (ICON[e.icon]?.kind === "building" ? "が完成した" : "の研究が完了した") : e.kind === "note" ? `メモ: ${e.text}` : e.text;
     const b = el("button", { type: "button" }, el("time", { textContent: clock(e.t) }), k, el("span", { textContent: text })); b.onclick = () => { setTime(e.t - (e.kind === "note" ? 0 : 3)); focus = e.x != null ? { ...e, until: performance.now() + 2500 } : null; };
     const li = el("li", { className: e.kind === "note" ? "note" : "" }, b); li.dataset.t = e.t;
     if (e.kind === "note") { const x = el("button", { className: "del", type: "button", textContent: "×", title: "メモを消す" }); x.onclick = () => saveNotes(NOTES.filter((_, i) => i !== e.note)); li.append(x); }
@@ -334,9 +334,9 @@ function table() {
 }
 function icons_() {
   const used = new Set(D.icons), list = Object.values(ICON).sort((a, b) => a.verified - b.verified || used.has(b.key) - used.has(a.key));
-  $("icons").replaceChildren(el("p", { textContent: "生産欄のアイコンと名前の対応です。直すと、すべての試合の表示に反映されます。「推定」は費用と絵から付けた名前で、ゲーム内の表記と違うかもしれません。種類(ユニット/研究)を直したときは、解析の計算をやり直すと数え方にも反映されます。" }),
+  $("icons").replaceChildren(el("p", { textContent: "生産欄のアイコンと名前の対応です。直すと、すべての試合の表示に反映されます。「推定」は費用と絵から付けた名前で、ゲーム内の表記と違うかもしれません。種類を直したときは、解析の計算をやり直すと数え方にも反映されます。" }),
     el("ul", {}, ...list.map(i => {
-      const name = el("input", { value: i.name, maxLength: 40, ariaLabel: "名前" }), kind = el("select", { ariaLabel: "種類" }, ...[["villager", "町の人"], ["unit", "ユニット"], ["tech", "研究"], ["age", "時代の進化"]].map(([v, t]) => el("option", { value: v, textContent: t, selected: v === i.kind }))), st = el("small", { textContent: (i.verified ? "確認済み" : "推定") + (i.catalog ? "・録画では未出" : used.has(i.key) ? "" : "・この試合では未使用") });
+      const name = el("input", { value: i.name, maxLength: 40, ariaLabel: "名前" }), kind = el("select", { ariaLabel: "種類" }, ...[["villager", "町の人"], ["unit", "ユニット"], ["tech", "研究"], ["age", "時代の進化"], ["building", "建物"]].map(([v, t]) => el("option", { value: v, textContent: t, selected: v === i.kind }))), st = el("small", { textContent: (i.verified ? "確認済み" : "推定") + (i.catalog ? "・録画では未出" : used.has(i.key) ? "" : "・この試合では未使用") });
       const save = async () => { try { const r = await post("/api/icons", { key: i.key, name: name.value, kind: kind.value }); ICON[i.key] = r; st.textContent = "保存しました"; buildCharts(); events(); table(); selection(); } catch (e) { st.textContent = "保存できませんでした: " + e.message; } };
       name.onchange = kind.onchange = save; return el("li", {}, el("img", { src: `/icons/${i.file}`, alt: i.name }), el("div", {}, name, kind, " ", st));
     })));

@@ -294,7 +294,7 @@ def build(raw, conf, library, out, log=say):
         quality.setdefault("filled", {})[k] = len(fixed)
 
     # 生産
-    techs = {i["key"] for i in library.items if i["kind"] in ("tech", "age")}
+    techs = {i["key"] for i in library.items if i["kind"] in ("tech", "age", "building")}
     villager = {i["key"] for i in library.items if i["kind"] == "villager"}
     c = conf["production"]
     same = library.canonical()

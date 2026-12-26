@@ -13,7 +13,7 @@ from PIL import Image
 from . import hud
 
 DEFAULT = Path(__file__).parent / "icons"
-KINDS = ("villager", "unit", "tech", "age")
+KINDS = ("villager", "unit", "tech", "age", "building")
 
 
 class Library:
