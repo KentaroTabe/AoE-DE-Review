@@ -494,7 +494,10 @@ def main(argv=None):
     t = time.time()
     say(f"解析: {video.name if video else a.video}")
     before = None
+    held = discard.held(out)
     if a.reuse and cache.exists():
+        if held and Path(held["video"]).is_file():      # 残してあった録画も、うまくいけば消す
+            video, before = Path(held["video"]), tuple(held["stamp"])
         raw = extract.load(cache)
         if a.remap:
             say("  ミニマップの動画から点を読み直しています…")
@@ -520,8 +523,14 @@ def main(argv=None):
     if fresh:
         nameless = sum(i["name"].startswith("未登録") for i in fresh)
         print(f"  初めて見る生産アイコンが {len(fresh)} 種ありました(うち名前の分からないもの {nameless} 種)。閲覧画面の「アイコン」で確かめて、直せます。")
-    if before and conf["recording"]["delete_after_analysis"] and not a.keep:
-        discard.discard(video, before, out, conf["recording"], say)
+    if a.keep:
+        discard.release(out)
+    elif before and conf["recording"]["delete_after_analysis"]:
+        gone = discard.discard(video, before, out, conf["recording"], say, again=a.reuse)
+        if not gone and data["quality"]["ocr_unread"]:
+            say("  文字認識をやり直しています…")
+            build(raw, conf, library, out)
+            discard.discard(video, before, out, conf["recording"], say, again=True)
     return 0
 
 

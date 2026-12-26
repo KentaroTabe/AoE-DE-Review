@@ -519,7 +519,8 @@
   "delete_after_analysis": true,
   "duration_slack_seconds": 2,
   "max_unread": 0.2,
-  "min_score_share": 0.5
+  "min_score_share": 0.5,
+  "retries": 1
  },
  "civilizations": [
   "アッシリア",
