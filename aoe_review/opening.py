@@ -78,6 +78,17 @@ def gathered(game, stock, conf):
     return out
 
 
+def worked(game, workers):
+    """各コマまでの、担当の人数×秒の合計。読めなかったコマは、直前の人数が続いたとみる。"""
+    out, total, now = [], 0, 0
+    for i, n in enumerate(workers):
+        if i:
+            total += now * (game[i] - game[i - 1])
+        now = now if n is None else n
+        out.append(round(total))
+    return out
+
+
 def summary(data, kinds, conf, goal="bronze"):
     """自分の、開始から goal の時代に入るまで。kinds: {アイコンの鍵: 種類}"""
     own, game = data["meta"]["own"], data["game"]
@@ -111,6 +122,7 @@ def summary(data, kinds, conf, goal="bronze"):
                   villagers=data["people"]["fixed"])
     end = at(game, until) + 1
     series.update({"got_" + r: gathered(game[:end], data["series"][r][:end], conf) for r in RESOURCES})
+    series.update({"sum_" + r: worked(game[:end], data["series"]["w_" + r][:end]) for r in RESOURCES})
     row = lambda i: {k: v[i] for k, v in series.items()}
     # 町の中心の仕事は町の人の生産と時代の進化。待機中(人口の上限か順番待ち)は進んでいないので除く
     busy = [x for s in spans if s["kind"] in ("villager", "age") for x in cut([[s["start"], s["end"]]], s["waiting"])]

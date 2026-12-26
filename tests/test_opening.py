@@ -83,6 +83,15 @@ class Summary(unittest.TestCase):
         self.assertEqual((s["at"]["tool"]["got_wood"], s["at"]["bronze"]["got_wood"], s["at"]["bronze"]["got_food"]), (200, 300, 0))
         self.assertEqual(s["series"]["got_wood"][-1], 300)
 
+    def test_worked_sums_people_times_seconds(self):
+        # 2人で3秒、5人で2秒(途中の読めないコマは5人のまま)、0人で4秒
+        self.assertEqual(opening.worked([1, 4, 5, 6, 10], [2, 5, None, 0, 3]), [0, 6, 11, 16, 16])
+        self.assertEqual(opening.worked([0, 2, 3], [None, 4, 4]), [0, 0, 4])
+
+    def test_worked_is_in_the_summary(self):
+        s = opening.summary(match(), KINDS, CONF)
+        self.assertEqual((s["at"]["tool"]["sum_wood"], s["at"]["bronze"]["sum_wood"], s["series"]["sum_wood"][-1]), (200, 300, 300))
+
     def test_cut_and_merge(self):
         self.assertEqual(opening.cut([[0, 10]], [[2, 4], [3, 5], [9, 12]]), [[0, 2], [5, 9]])
         self.assertEqual(opening.merge([[5, 6], [0, 2], [1, 3], [4, 4]]), [[0, 3], [5, 6]])
