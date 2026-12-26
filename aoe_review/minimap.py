@@ -182,15 +182,29 @@ def contacts(labels, teams, conf, run=map):
     return sorted(out, key=lambda e: e["start"])
 
 
-def homes(labels, pids, steps):
-    """各プレイヤーが初めてまとまって見えたころの点の中央。拠点の位置の目安にする。"""
+def box_sum(a, rx, ry):
+    """各位置のまわり (2rx+1) x (2ry+1) の合計。"""
+    c = np.pad(a.astype(np.float64), ((ry + 1, ry), (rx + 1, rx))).cumsum(0).cumsum(1)
+    w, h = 2 * rx + 1, 2 * ry + 1
+    return c[h:, w:] - c[:-h, w:] - c[h:, :-w] + c[:-h, :-w]
+
+
+def homes(labels, pids, conf, fps):
+    """各プレイヤーの拠点のおおよその位置。動かずに残った点(建物)の数が最も多い所。
+
+    初めて見えた所を拠点にすると攻めてきた軍を、残った時間で数えると先に見つけた離れの建物を、拠点と取り違える。
+    """
     out = {}
+    seen = labels[::max(1, int(conf["every_seconds"] * fps))]
     for p in pids:
-        m = labels == p
-        n = m.sum((1, 2))
-        if n.max() == 0:
+        run = np.zeros(seen.shape[1:], np.int32)          # 同じ点が続いているコマ数
+        kept = np.zeros(seen.shape[1:], bool)
+        for f in seen:
+            run = np.where(f == p, run + 1, 0)
+            kept |= run >= conf["hold_samples"]
+        if not kept.any():
             continue
-        first = int(np.argmax(n >= max(6, n.max() * 0.25)))
-        y, x = np.nonzero(m[first:first + steps].any(0))
-        out[p] = [round(float(np.median(x)), 1), round(float(np.median(y)), 1)]
+        near = box_sum(kept, *conf["reach"])
+        y, x = np.unravel_index(near.argmax(), near.shape)
+        out[p] = [int(x), int(y)]
     return out

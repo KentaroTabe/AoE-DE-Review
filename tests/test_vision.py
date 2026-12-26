@@ -128,6 +128,48 @@ class Resources(unittest.TestCase):
             self.assertEqual(read, {k: [value] for k in analyze.RESOURCES})
 
 
+class ScoreRows(unittest.TestCase):
+    """スコア欄の文字の色と取り消し線。"""
+
+    def draw(self, pid, line=0.0, ground=25):
+        text = np.zeros((11, 70), np.float32)
+        shape = dict(glyphs.TEMPLATES["score"])
+        for i, ch in enumerate("605/433"):
+            g = shape[ch]
+            text[:, 4 + 9 * i:4 + 9 * i + g.shape[1]] = np.maximum(text[:, 4 + 9 * i:4 + 9 * i + g.shape[1]], g / g.max())
+        text = np.where(text < 0.7, text * 0.5, text)           # 字の縁は暗く混ざる
+        text[6] = np.maximum(text[6], line)
+        a = text[..., None]
+        return (np.array(CONF["player_colors"][pid]) * a + ground * (1 - a)).clip(0, 255).astype(np.uint8)
+
+    def test_every_player_color_is_told_apart(self):
+        for pid in CONF["player_colors"]:
+            got = hud.text_color(self.draw(pid), CONF["player_colors"], CONF["score"]["color_distance"], CONF["score"]["color_pixels"])
+            self.assertEqual(got, pid)
+
+    def test_a_thin_dark_line_is_still_a_strike(self):
+        limit = CONF["score"]["struck_line"]
+        for ground in (5, 25, 50):
+            for line, want in ((0.0, False), (0.43, True), (0.65, True)):      # 録画で測った線の濃さ
+                self.assertEqual(hud.is_struck(self.draw("7", line, ground).max(2), limit), want, (ground, line))
+        self.assertFalse(hud.is_struck(np.zeros((11, 0)), limit))
+
+
+class Homes(unittest.TestCase):
+    def test_a_visiting_army_is_not_the_home(self):
+        """先に見えた軍ではなく、動かずに残る建物の集まりを拠点とする。"""
+        conf = {"every_seconds": 1, "hold_samples": 6, "reach": [12, 6]}
+        m = np.zeros((60, 80, 160), np.uint8)
+        for t in range(24):
+            m[t, 20:26, 20 + 5 * t:32 + 5 * t] = 3          # 先に見えた、歩いている軍
+        for x, y in ((120, 50), (128, 54), (124, 58)):
+            m[35:, y:y + 3, x:x + 3] = 3                    # あとで見つかった町
+        m[25:, 8:11, 20:23] = 3                             # 町より先に見つけた離れの建物
+        x, y = minimap.homes(m, [3, 5], conf, 1)[3]
+        self.assertTrue(114 <= x <= 138 and 48 <= y <= 64, (x, y))
+        self.assertNotIn(5, minimap.homes(m, [3, 5], conf, 1))
+
+
 class Relabel(unittest.TestCase):
     def test_only_the_named_players_are_read_again(self):
         """直した色の番号だけを地図の動画から読み直し、ほかの番号は元の読みを残す。"""

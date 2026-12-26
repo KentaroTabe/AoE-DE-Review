@@ -355,7 +355,7 @@ def build(raw, conf, library, out, log=say):
         if board[p]["gone"] is not None:
             after = labels[max(0, (board[p]["gone"] + first) // every - m0):]
             after[after == int(p)] = 0
-    homes = {str(p): v for p, v in minimap.homes(minimap.solid(labels, [int(p) for p in players], conf["minimap"]["contact"]["dot"]), [int(p) for p in players], conf["minimap"]["home_steps"]).items()}
+    homes = {str(p): v for p, v in minimap.homes(labels, [int(p) for p in players], conf["minimap"]["home"], conf["minimap"]["fps"]).items()}
     skip = conf["minimap"]["contact"]["every"]
     with Pool(conf["segments"]) as pool:
         contact = minimap.contacts(labels[::skip], {int(p): t for p, t in team.items()}, conf["minimap"]["contact"], pool.imap)
@@ -416,7 +416,7 @@ def build(raw, conf, library, out, log=say):
         "graph": graph, "events": ev, "post": shots,
         "setup": setup, "start": start_values(raw["numbers"], first),
         "minimap": {"bytes": (out / "map.mp4").stat().st_size, "audio": media.has_audio(out / "map.mp4"), "size": conf["regions"]["minimap"][2:],
-                    "crop": conf["regions"]["minimap"], "colors": conf["minimap"]["colors"], "corners": conf["minimap"]["corners"]},
+                    "crop": conf["regions"]["minimap"], "colors": conf["minimap"]["colors"], "corners": conf["minimap"]["corners"], "label": conf["minimap"]["home"]["label"]},
         "icons": sorted(k for k in keys if k), "quality": quality,
         "settings": conf["events"],
     }

@@ -287,15 +287,35 @@ $("noteform").onsubmit = async e => { e.preventDefault(); const t = $("notetext"
 
 // ---- ミニマップの動画に重ねる丸 ----
 let focus = null;
+const ground = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+// まだ探索していない拠点。名前を書く所に地形が見え始めたら消す(地形や点の邪魔をしないため)
+function hiddenHomes() {
+  const lab = D.minimap.label;
+  if (!lab || video.readyState < 2 || video.currentTime < D.meta.first_video || axis.cursor >= D.meta.game_end) return [];
+  const [w, h] = D.minimap.size, c = ground.canvas, [rx, ry] = lab.half, [top, right, bottom] = D.minimap.corners; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  ground.drawImage(video, 0, 0, w, h);
+  const cy = (top[1] + bottom[1]) / 2, inside = (x, y) => Math.abs(x - top[0]) / (right[0] - top[0]) + Math.abs(y - cy) / (bottom[1] - cy) < .95;
+  return D.players.filter(p => {
+    if (!p.home) return false;
+    const x0 = Math.round(p.home[0]) - rx, y0 = Math.round(p.home[1]) - ry, W = 2 * rx + 1, px = ground.getImageData(x0, y0, W, 2 * ry + 1).data; let all = 0, seen = 0;
+    for (let i = 0; i < px.length; i += 4) { const n = i / 4; if (!inside(x0 + n % W, y0 + Math.floor(n / W))) continue; all++; seen += Math.max(px[i], px[i + 1], px[i + 2]) >= lab.black; }
+    return seen < all * lab.explored;
+  });
+}
 function drawMap() {
   const cv = $("overlay"), g = cv.getContext("2d"), z = cv.width / D.minimap.size[0], map = video.classList.contains("map");
   g.clearRect(0, 0, cv.width, cv.height);
   const live = D.events.filter(e => e.kind === "contact" && e.t <= axis.cursor + 1 && (e.end ?? e.t) >= axis.cursor - 1);
   if (focus && performance.now() > focus.until) focus = null;
   if (map && $("circles").checked) for (const e of focus && !live.includes(focus) ? [...live, focus] : live) { g.strokeStyle = "#fff"; g.lineWidth = focus && e.t === focus.t && e.x === focus.x ? 5 : 2; g.beginPath(); g.arc(e.x * z, e.y * z, 26, 0, 7); g.stroke(); }
+  if (map && $("civs").checked) {
+    g.save(); g.font = "600 13px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.globalAlpha = .8; g.lineWidth = 3; g.strokeStyle = "#000";
+    for (const p of hiddenHomes()) { const x = p.home[0] * z, y = p.home[1] * z, name = p.civ || p.name; g.fillStyle = pcolor(p.id); g.beginPath(); g.arc(x, y - 9, 3, 0, 7); g.fill(); g.strokeText(name, x, y + 5); g.fillText(name, x, y + 5); }
+    g.restore();
+  }
   $("mapnote").textContent = !map ? "録画を消すと、この表示は選べなくなります。ほかはそのまま使えます。" : live.length ? "接触: " + live.slice(0, 3).map(e => e.text).join(" / ") : "色の点は当時見えていた物だけです。視界の外に出ると消えます(消えても倒れたとは限りません)。";
 }
-$("circles").onchange = redraw;
+$("circles").onchange = $("civs").onchange = redraw;
 
 // ---- ほかのタブ ----
 function setup() {

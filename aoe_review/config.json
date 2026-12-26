@@ -407,13 +407,28 @@
    "every": 2,
    "crowd_min": 60
   },
-  "home_steps": 30,
   "video": {
    "fps": 30,
    "crf": 20,
    "preset": "medium",
    "key_seconds": 1,
    "audio_kbps": 64
+  },
+  "home": {
+   "every_seconds": 5,
+   "hold_samples": 6,
+   "reach": [
+    12,
+    6
+   ],
+   "label": {
+    "black": 24,
+    "explored": 0.12,
+    "half": [
+     27,
+     9
+    ]
+   }
   }
  },
  "people": {
