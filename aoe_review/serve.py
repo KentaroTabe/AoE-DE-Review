@@ -8,6 +8,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from . import analyze, opening
 from .icons import Library
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -45,6 +46,14 @@ def list_matches(folder=None):
         out.append({"id": j["id"], "meta": j["meta"], "recording": bool(recording(d.parent)),
                     "players": [{k: p[k] for k in ("id", "name", "civ", "team", "own")} for p in j["players"]]})
     return sorted(out, key=lambda m: m["meta"].get("recorded") or "", reverse=True)
+
+
+def list_openings(folder=None):
+    """各試合の序盤の要約。古い形の結果は比べられないので除く。"""
+    conf = json.loads(analyze.CONFIG.read_text(encoding="utf-8"))["opening"]
+    kinds = {i["key"]: i["kind"] for i in Library().items}
+    found = [json.loads(d.read_text(encoding="utf-8")) for d in sorted((folder or MATCHES).glob("*/data.json"))]
+    return [opening.summary(j, kinds, conf) for j in found if j.get("version") == analyze.VERSION]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -116,6 +125,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._file(WEB / "index.html", WEB)
         if p == "/api/matches":
             return self._json(list_matches())
+        if p == "/api/openings":
+            return self._json(list_openings())
         if p == "/api/icons":
             return self._json(Library().items)
         if p.startswith("/icons/"):

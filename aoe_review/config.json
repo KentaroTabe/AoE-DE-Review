@@ -557,5 +557,9 @@
   "大和",
   "朝鮮"
  ],
- "civilization_match": 0.6
+ "civilization_match": 0.6,
+ "opening": {
+  "step_seconds": 5,
+  "age_slack_seconds": 15
+ }
 }

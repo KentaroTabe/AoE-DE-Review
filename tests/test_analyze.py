@@ -154,6 +154,10 @@ class Server(unittest.TestCase):
             with e:
                 return e.code, e.read(), e.headers
 
+    def test_openings_skip_results_of_an_old_shape(self):
+        (serve.MATCHES / "0123456789" / "data.json").write_text(json.dumps({"version": 1}))
+        self.assertEqual(json.loads(self.call("/api/openings")[1]), [])
+
     def test_video_range(self):
         s, b, h = self.call("/match/0123456789/video", Range="bytes=10-19")
         self.assertEqual((s, b, h["Content-Range"]), (206, bytes(range(10, 20)), "bytes 10-19/100"))

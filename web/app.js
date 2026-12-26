@@ -28,14 +28,12 @@ const popAt = (p, g) => {
 };
 const say = t => { $("message").textContent = t; $("message").hidden = !t; };
 
+const matchName = m => `${m.meta.recorded ? new Date(m.meta.recorded).toLocaleString("ja-JP", { dateStyle: "medium", timeStyle: "short" }) : m.meta.file}  ${m.players.find(p => p.own)?.civ || ""}  ${clock(m.meta.game_end)}`;
+
 async function start() {
   const list = MATCHES = await get("/api/matches");
   if (!list.length) return say("解析済みの試合がありません。\nこのフォルダに録画(mp4)を置いて「振り返りを開く.command」を実行してください。");
-  $("match").replaceChildren(...list.map(m => {
-    const d = m.meta.recorded ? new Date(m.meta.recorded).toLocaleString("ja-JP", { dateStyle: "medium", timeStyle: "short" }) : m.meta.file;
-    const me = m.players.find(p => p.own);
-    return el("option", { value: m.id, textContent: `${d}  ${me?.civ || ""}  ${clock(m.meta.game_end)}` });
-  }));
+  $("match").replaceChildren(...list.map(m => el("option", { value: m.id, textContent: matchName(m) })));
   const want = location.hash.slice(1); if (list.some(m => m.id === want)) $("match").value = want;
   $("match").onchange = () => { location.hash = $("match").value; load($("match").value); };
   document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => tab(b.dataset.tab));
@@ -45,9 +43,10 @@ async function start() {
 let shown = "review";
 function tab(name) {
   shown = name;
-  for (const n of ["review", "setup", "post", "table", "icons"]) $(n).hidden = n !== name;
+  for (const n of ["review", "setup", "post", "table", "icons", "compare"]) $(n).hidden = n !== name;
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
   if (name !== "review") video.pause(); else redraw();
+  $("teams").hidden = name === "compare"; if (name === "compare") Compare.open();
 }
 
 async function load(id) {
